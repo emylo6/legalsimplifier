@@ -2,6 +2,7 @@ import { BASE_RULES } from "./base";
 import { GENERAL_PUBLIC_MODULE } from "./generalPublic";
 import { BUSINESS_EXECUTIVE_MODULE } from "./businessExecutive";
 import { DISPUTES_CLIENT_MODULE } from "./disputesClient";
+import { CANONICAL_GLOSSARY } from "../glossary/canonical";
 
 export type Persona = "general_public" | "business_executive" | "disputes_client";
 export type Language = "en" | "zh-Hant" | "bilingual";
@@ -22,7 +23,21 @@ function getPersonaModule(persona: Persona): string {
   }
 }
 
+// Grounding context (business-specification.md §10): the model must prefer these
+// canonical explanations over inventing its own wording for the same terms.
+function buildGlossaryContext(persona: Persona): string {
+  const explanationKey =
+    persona === "general_public"
+      ? "generalPublic"
+      : persona === "business_executive"
+        ? "businessExecutive"
+        : "disputesClient";
+  const lines = CANONICAL_GLOSSARY.map((entry) => `- ${entry.term}: ${entry[explanationKey]}`);
+  return `CANONICAL GLOSSARY — if any of these terms appear in the source text, use the explanation below verbatim (or near-verbatim) rather than inventing your own wording:\n${lines.join("\n")}`;
+}
+
 export function buildSystemPrompt({ persona, language }: PersonaConfig): string {
   const personaModule = getPersonaModule(persona);
-  return `${BASE_RULES}\n\n${personaModule}\n\nRespond in language: ${language}.`;
+  const glossaryContext = buildGlossaryContext(persona);
+  return `${BASE_RULES}\n\n${personaModule}\n\n${glossaryContext}\n\nRespond in language: ${language}.`;
 }

@@ -1,10 +1,12 @@
 "use client";
 
-import { useState, type ChangeEvent, type DragEvent } from "react";
+import { useState, type ChangeEvent, type DragEvent, type MouseEvent as ReactMouseEvent } from "react";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
+import { Tooltip } from "@base-ui/react/tooltip";
 import { Button } from "@/components/ui/button";
-import type { StructuredOutput } from "@/lib/llm/schema";
+import { wrapGlossaryTerms } from "@/lib/glossary/highlightTerms";
+import type { GlossaryEntry, StructuredOutput } from "@/lib/llm/schema";
 import type { Persona } from "@/lib/personas";
 import type { PersonaResult } from "@/app/api/transform/route";
 
@@ -16,11 +18,42 @@ const PERSONA_LABELS: Record<Persona, string> = {
 
 const PERSONA_OPTIONS = Object.keys(PERSONA_LABELS) as Persona[];
 
-function renderMarkdown(text: string): string {
-  return DOMPurify.sanitize(marked.parse(text, { async: false }) as string);
+function renderMarkdown(text: string, glossary: GlossaryEntry[]): string {
+  return DOMPurify.sanitize(marked.parse(wrapGlossaryTerms(text, glossary), { async: false }) as string);
+}
+
+function findGlossaryTermElement(target: EventTarget | null): HTMLElement | null {
+  return target instanceof Element ? target.closest<HTMLElement>("[data-term]") : null;
 }
 
 function PersonaOutput({ data }: { data: StructuredOutput }) {
+  const [tooltip, setTooltip] = useState<{ anchor: HTMLElement; term: string; explanation: string } | null>(null);
+
+  function openTooltipFor(element: HTMLElement) {
+    setTooltip({
+      anchor: element,
+      term: element.dataset.term ?? "",
+      explanation: element.dataset.explanation ?? "",
+    });
+  }
+
+  function handleMouseOver(event: ReactMouseEvent<HTMLDivElement>) {
+    const element = findGlossaryTermElement(event.target);
+    if (element) openTooltipFor(element);
+  }
+
+  function handleMouseOut(event: ReactMouseEvent<HTMLDivElement>) {
+    if (findGlossaryTermElement(event.relatedTarget)) return; // still within the same term
+    setTooltip(null);
+  }
+
+  function handleClick(event: ReactMouseEvent<HTMLDivElement>) {
+    const element = findGlossaryTermElement(event.target);
+    if (!element) return;
+    // Tap-to-toggle for mobile, where hover events never fire.
+    setTooltip((current) => (current?.anchor === element ? null : { anchor: element, term: element.dataset.term ?? "", explanation: element.dataset.explanation ?? "" }));
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <div>
@@ -29,9 +62,23 @@ function PersonaOutput({ data }: { data: StructuredOutput }) {
       </div>
 
       <div
+        onMouseOver={handleMouseOver}
+        onMouseOut={handleMouseOut}
+        onClick={handleClick}
         className="rounded-lg border border-border bg-background p-4 text-sm leading-relaxed [&_h1]:mb-2 [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:mt-4 [&_h2]:mb-2 [&_h2]:text-base [&_h2]:font-semibold [&_h3]:font-semibold [&_li]:mb-1 [&_p]:mb-2 [&_strong]:font-semibold [&_ul]:mb-2 [&_ul]:list-disc [&_ul]:pl-5"
-        dangerouslySetInnerHTML={{ __html: renderMarkdown(data.simplified_text) }}
+        dangerouslySetInnerHTML={{ __html: renderMarkdown(data.simplified_text, data.glossary) }}
       />
+
+      <Tooltip.Root open={tooltip !== null} onOpenChange={(open) => !open && setTooltip(null)}>
+        <Tooltip.Portal>
+          <Tooltip.Positioner anchor={tooltip?.anchor ?? null} side="top" sideOffset={6}>
+            <Tooltip.Popup className="max-w-64 rounded-lg border border-border bg-background p-2 text-xs shadow-md">
+              <p className="font-medium">{tooltip?.term}</p>
+              <p className="text-muted-foreground">{tooltip?.explanation}</p>
+            </Tooltip.Popup>
+          </Tooltip.Positioner>
+        </Tooltip.Portal>
+      </Tooltip.Root>
 
       {data.glossary.length > 0 && (
         <div className="flex flex-col gap-2">
