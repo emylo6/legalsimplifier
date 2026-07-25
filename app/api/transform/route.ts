@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { transformDocument } from "@/lib/llm/transform";
 import { selfCheckOutput } from "@/lib/llm/selfCheck";
+import { resolveModelName, resolveProvider } from "@/lib/llm/provider";
 import { prisma } from "@/lib/db";
 import { auth } from "@/auth";
 import type { Language, Persona } from "@/lib/personas";
@@ -126,7 +127,7 @@ export async function POST(request: Request) {
             documentId: document.id,
             persona,
             language,
-            model: process.env.DEEPSEEK_MODEL ?? "unknown",
+            model: resolveModelName(resolveProvider(process.env.DRAFT_PROVIDER)),
             output: JSON.stringify(data),
             confidenceFlags: JSON.stringify(data.confidence_flags),
             review: { create: {} }, // defaults to status "pending", per BR-9

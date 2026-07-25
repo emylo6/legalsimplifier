@@ -13,6 +13,13 @@ export function resolveProvider(envValue: string | undefined): LlmProvider {
   return envValue === "claude" ? "claude" : "deepseek";
 }
 
+// The audit trail (BR-9) must record the model that actually drafted the output, so this
+// resolves the same env var the active provider's client reads - not a hardcoded DeepSeek one.
+export function resolveModelName(provider: LlmProvider): string {
+  const modelName = provider === "claude" ? process.env.ANTHROPIC_MODEL : process.env.DEEPSEEK_MODEL;
+  return modelName ?? "unknown";
+}
+
 // Single dispatch point so transformDocument and selfCheckOutput stay provider-agnostic -
 // this is the seam Task 4.4 uses to prove transformDocument works unchanged regardless of
 // which provider is behind it.
