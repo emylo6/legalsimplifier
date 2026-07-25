@@ -5,28 +5,132 @@ import { marked } from "marked";
 import DOMPurify from "dompurify";
 import { Button } from "@/components/ui/button";
 import type { StructuredOutput } from "@/lib/llm/schema";
+import type { Persona } from "@/lib/personas";
+import type { PersonaResult } from "@/app/api/transform/route";
+
+const PERSONA_LABELS: Record<Persona, string> = {
+  general_public: "General Public",
+  business_executive: "Business Executive",
+  disputes_client: "Disputes Client",
+};
+
+const PERSONA_OPTIONS = Object.keys(PERSONA_LABELS) as Persona[];
+
+function renderMarkdown(text: string): string {
+  return DOMPurify.sanitize(marked.parse(text, { async: false }) as string);
+}
+
+function PersonaOutput({ data }: { data: StructuredOutput }) {
+  return (
+    <div className="flex flex-col gap-4">
+      <div>
+        <h2 className="text-sm font-medium text-muted-foreground">In short</h2>
+        <p className="text-base font-medium">{data.in_short}</p>
+      </div>
+
+      <div
+        className="rounded-lg border border-border bg-background p-4 text-sm leading-relaxed [&_h1]:mb-2 [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:mt-4 [&_h2]:mb-2 [&_h2]:text-base [&_h2]:font-semibold [&_h3]:font-semibold [&_li]:mb-1 [&_p]:mb-2 [&_strong]:font-semibold [&_ul]:mb-2 [&_ul]:list-disc [&_ul]:pl-5"
+        dangerouslySetInnerHTML={{ __html: renderMarkdown(data.simplified_text) }}
+      />
+
+      {data.glossary.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <h2 className="text-sm font-medium text-muted-foreground">Key terms explained</h2>
+          <dl className="flex flex-col gap-2 text-sm">
+            {data.glossary.map((entry) => (
+              <div key={entry.term}>
+                <dt className="font-medium">{entry.term}</dt>
+                <dd className="text-muted-foreground">{entry.plain_explanation}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      )}
+
+      {data.key_risks.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <h2 className="text-sm font-medium text-muted-foreground">Risk table</h2>
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr className="border-b border-border text-muted-foreground">
+                <th className="py-1 pr-2 font-medium">Issue</th>
+                <th className="py-1 pr-2 font-medium">Rating</th>
+                <th className="py-1 font-medium">Exposure (HKD)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.key_risks.map((risk, index) => (
+                <tr key={index} className="border-b border-border/50">
+                  <td className="py-1 pr-2">{risk.issue}</td>
+                  <td className="py-1 pr-2 capitalize">{risk.rating}</td>
+                  <td className="py-1">{risk.exposure_hkd}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {data.procedure_timeline.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <h2 className="text-sm font-medium text-muted-foreground">Procedural timeline</h2>
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr className="border-b border-border text-muted-foreground">
+                <th className="py-1 pr-2 font-medium">Step</th>
+                <th className="py-1 pr-2 font-medium">Expected duration</th>
+                <th className="py-1 font-medium">Estimated cost (HKD)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.procedure_timeline.map((step, index) => (
+                <tr key={index} className="border-b border-border/50">
+                  <td className="py-1 pr-2">{step.step}</td>
+                  <td className="py-1 pr-2">{step.expected_duration}</td>
+                  <td className="py-1">{step.estimated_cost_hkd}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <p className="text-xs italic text-muted-foreground">{data.disclaimer}</p>
+    </div>
+  );
+}
 
 export default function Home() {
   const [sourceText, setSourceText] = useState("");
-  const [result, setResult] = useState<StructuredOutput | null>(null);
+  const [selectedPersonas, setSelectedPersonas] = useState<Persona[]>(["general_public"]);
+  const [results, setResults] = useState<PersonaResult[] | null>(null);
+  const [activeTab, setActiveTab] = useState<Persona | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  function togglePersona(persona: Persona) {
+    setSelectedPersonas((current) =>
+      current.includes(persona) ? current.filter((entry) => entry !== persona) : [...current, persona]
+    );
+  }
 
   async function handleSimplify() {
     setLoading(true);
     setError(null);
-    setResult(null);
+    setResults(null);
     try {
       const response = await fetch("/api/transform", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: sourceText, persona: "general_public", language: "en" }),
+        body: JSON.stringify({ text: sourceText, personas: selectedPersonas, language: "en" }),
       });
       const data = await response.json();
       if (!response.ok) {
         throw new Error(data.error ?? "Something went wrong");
       }
-      setResult(data as StructuredOutput);
+      const personaResults = data.results as PersonaResult[];
+      setResults(personaResults);
+      setActiveTab(personaResults[0]?.persona ?? null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
     } finally {
@@ -34,9 +138,7 @@ export default function Home() {
     }
   }
 
-  const simplifiedHtml = result
-    ? DOMPurify.sanitize(marked.parse(result.simplified_text, { async: false }) as string)
-    : "";
+  const activeResult = results?.find((result) => result.persona === activeTab) ?? null;
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 p-8">
@@ -49,8 +151,25 @@ export default function Home() {
           value={sourceText}
           onChange={(event) => setSourceText(event.target.value)}
         />
+
+        <div className="flex flex-wrap gap-4">
+          {PERSONA_OPTIONS.map((persona) => (
+            <label key={persona} className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={selectedPersonas.includes(persona)}
+                onChange={() => togglePersona(persona)}
+              />
+              {PERSONA_LABELS[persona]}
+            </label>
+          ))}
+        </div>
+
         <div>
-          <Button onClick={handleSimplify} disabled={loading || sourceText.trim().length === 0}>
+          <Button
+            onClick={handleSimplify}
+            disabled={loading || sourceText.trim().length === 0 || selectedPersonas.length === 0}
+          >
             {loading ? "Simplifying..." : "Simplify"}
           </Button>
         </div>
@@ -60,7 +179,7 @@ export default function Home() {
 
       {error && <p className="text-sm text-destructive">{error}</p>}
 
-      {result && (
+      {results && (
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           <div className="flex flex-col gap-2">
             <h2 className="text-sm font-medium text-muted-foreground">Original</h2>
@@ -70,31 +189,31 @@ export default function Home() {
           </div>
 
           <div className="flex flex-col gap-4">
-            <div>
-              <h2 className="text-sm font-medium text-muted-foreground">In short</h2>
-              <p className="text-base font-medium">{result.in_short}</p>
+            <div className="flex gap-2 border-b border-border">
+              {results.map((result) => (
+                <button
+                  key={result.persona}
+                  type="button"
+                  onClick={() => setActiveTab(result.persona)}
+                  className={`px-3 py-2 text-sm font-medium ${
+                    activeTab === result.persona
+                      ? "border-b-2 border-foreground text-foreground"
+                      : "text-muted-foreground"
+                  }`}
+                >
+                  {PERSONA_LABELS[result.persona]}
+                  {!result.success && " ⚠"}
+                </button>
+              ))}
             </div>
 
-            <div
-              className="rounded-lg border border-border bg-background p-4 text-sm leading-relaxed [&_h1]:mb-2 [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:mt-4 [&_h2]:mb-2 [&_h2]:text-base [&_h2]:font-semibold [&_h3]:font-semibold [&_li]:mb-1 [&_p]:mb-2 [&_strong]:font-semibold [&_ul]:mb-2 [&_ul]:list-disc [&_ul]:pl-5"
-              dangerouslySetInnerHTML={{ __html: simplifiedHtml }}
-            />
-
-            {result.glossary.length > 0 && (
-              <div className="flex flex-col gap-2">
-                <h2 className="text-sm font-medium text-muted-foreground">Key terms explained</h2>
-                <dl className="flex flex-col gap-2 text-sm">
-                  {result.glossary.map((entry) => (
-                    <div key={entry.term}>
-                      <dt className="font-medium">{entry.term}</dt>
-                      <dd className="text-muted-foreground">{entry.plain_explanation}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </div>
+            {activeResult && activeResult.success && activeResult.data && (
+              <PersonaOutput data={activeResult.data} />
             )}
 
-            <p className="text-xs italic text-muted-foreground">{result.disclaimer}</p>
+            {activeResult && !activeResult.success && (
+              <p className="text-sm text-destructive">{activeResult.error}</p>
+            )}
           </div>
         </div>
       )}

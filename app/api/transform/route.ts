@@ -1,12 +1,27 @@
 import { NextResponse } from "next/server";
 import { transformDocument } from "@/lib/llm/transform";
+import type { Persona } from "@/lib/personas";
+import type { StructuredOutput } from "@/lib/llm/schema";
 
 const MAX_TEXT_LENGTH = 20_000;
+const MAX_PERSONAS_PER_REQUEST = 3;
+const VALID_PERSONAS: readonly Persona[] = ["general_public", "business_executive", "disputes_client"];
 
 interface TransformRequestBody {
   text?: unknown;
-  persona?: unknown;
+  personas?: unknown;
   language?: unknown;
+}
+
+export interface PersonaResult {
+  persona: Persona;
+  success: boolean;
+  data?: StructuredOutput;
+  error?: string;
+}
+
+function isPersona(value: unknown): value is Persona {
+  return typeof value === "string" && (VALID_PERSONAS as string[]).includes(value);
 }
 
 export async function POST(request: Request) {
@@ -17,7 +32,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Request body must be valid JSON" }, { status: 400 });
   }
 
-  const { text, persona, language } = body;
+  const { text, personas, language } = body;
 
   if (typeof text !== "string" || text.trim().length === 0) {
     return NextResponse.json({ error: "text must be a non-empty string" }, { status: 400 });
@@ -30,25 +45,41 @@ export async function POST(request: Request) {
     );
   }
 
-  if (persona !== "general_public") {
+  if (!Array.isArray(personas) || personas.length === 0 || personas.length > MAX_PERSONAS_PER_REQUEST) {
     return NextResponse.json(
-      { error: "persona must be 'general_public' (the only persona implemented in the MVP)" },
+      { error: `personas must be an array of 1 to ${MAX_PERSONAS_PER_REQUEST} persona names` },
       { status: 400 }
     );
   }
+
+  if (!personas.every(isPersona)) {
+    return NextResponse.json(
+      { error: `each persona must be one of: ${VALID_PERSONAS.join(", ")}` },
+      { status: 400 }
+    );
+  }
+
+  const uniquePersonas = Array.from(new Set(personas as Persona[]));
 
   if (language !== "en") {
     return NextResponse.json(
-      { error: "language must be 'en' (the only language implemented in the MVP)" },
+      { error: "language must be 'en' (the only language implemented so far)" },
       { status: 400 }
     );
   }
 
-  try {
-    const result = await transformDocument(text, { persona, language });
-    return NextResponse.json(result);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown error";
-    return NextResponse.json({ error: `Transformation failed: ${message}` }, { status: 502 });
-  }
+  // Run every persona's transform independently so one failure doesn't drop the others.
+  const results: PersonaResult[] = await Promise.all(
+    uniquePersonas.map(async (persona): Promise<PersonaResult> => {
+      try {
+        const data = await transformDocument(text, { persona, language });
+        return { persona, success: true, data };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Unknown error";
+        return { persona, success: false, error: `Transformation failed: ${message}` };
+      }
+    })
+  );
+
+  return NextResponse.json({ results });
 }
