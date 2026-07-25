@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ChangeEvent, type DragEvent } from "react";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
 import { Button } from "@/components/ui/button";
@@ -100,6 +100,8 @@ function PersonaOutput({ data }: { data: StructuredOutput }) {
   );
 }
 
+const ACCEPTED_FILE_EXTENSIONS = [".docx", ".pdf", ".txt"];
+
 export default function Home() {
   const [sourceText, setSourceText] = useState("");
   const [selectedPersonas, setSelectedPersonas] = useState<Persona[]>(["general_public"]);
@@ -107,11 +109,48 @@ export default function Home() {
   const [activeTab, setActiveTab] = useState<Persona | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [ocrUsed, setOcrUsed] = useState(false);
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
 
   function togglePersona(persona: Persona) {
     setSelectedPersonas((current) =>
       current.includes(persona) ? current.filter((entry) => entry !== persona) : [...current, persona]
     );
+  }
+
+  async function handleFileUpload(file: File) {
+    setUploading(true);
+    setError(null);
+    setOcrUsed(false);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const response = await fetch("/api/parse", { method: "POST", body: formData });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error ?? "Could not read this file");
+      }
+      setSourceText(data.text as string);
+      setOcrUsed(Boolean(data.ocrUsed));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not read this file");
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  function handleFileInputChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = ""; // allow re-selecting the same file later
+    if (file) void handleFileUpload(file);
+  }
+
+  function handleDrop(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    setIsDraggingFile(false);
+    const file = event.dataTransfer.files?.[0];
+    if (file) void handleFileUpload(file);
   }
 
   async function handleSimplify() {
@@ -145,12 +184,44 @@ export default function Home() {
       <h1 className="text-xl font-semibold">Legal Language Simplifier</h1>
 
       <div className="flex flex-col gap-3">
-        <textarea
-          className="min-h-40 w-full rounded-lg border border-border bg-background p-3 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-          placeholder="Paste the source text you want simplified..."
-          value={sourceText}
-          onChange={(event) => setSourceText(event.target.value)}
-        />
+        <div
+          onDragOver={(event) => {
+            event.preventDefault();
+            setIsDraggingFile(true);
+          }}
+          onDragLeave={() => setIsDraggingFile(false)}
+          onDrop={handleDrop}
+          className={`flex flex-col gap-2 rounded-lg border border-dashed p-3 transition-colors ${
+            isDraggingFile ? "border-foreground bg-muted/40" : "border-border"
+          }`}
+        >
+          <textarea
+            className="min-h-40 w-full rounded-lg border border-border bg-background p-3 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            placeholder="Paste the source text you want simplified, or drag a .docx/.pdf/.txt file here..."
+            value={sourceText}
+            onChange={(event) => {
+              setSourceText(event.target.value);
+              setOcrUsed(false);
+            }}
+          />
+          <div className="flex items-center gap-3">
+            <label className="text-sm text-muted-foreground">
+              <input
+                type="file"
+                accept={ACCEPTED_FILE_EXTENSIONS.join(",")}
+                onChange={handleFileInputChange}
+                className="text-sm"
+              />
+            </label>
+            {uploading && <span className="text-sm text-muted-foreground">Reading file…</span>}
+          </div>
+        </div>
+
+        {ocrUsed && (
+          <p className="rounded-md border border-amber-400 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">
+            This document was OCR&apos;d — please check for extraction errors.
+          </p>
+        )}
 
         <div className="flex flex-wrap gap-4">
           {PERSONA_OPTIONS.map((persona) => (
@@ -168,7 +239,7 @@ export default function Home() {
         <div>
           <Button
             onClick={handleSimplify}
-            disabled={loading || sourceText.trim().length === 0 || selectedPersonas.length === 0}
+            disabled={loading || uploading || sourceText.trim().length === 0 || selectedPersonas.length === 0}
           >
             {loading ? "Simplifying..." : "Simplify"}
           </Button>
