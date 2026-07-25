@@ -1,0 +1,42 @@
+[SYNTHETIC TEST FIXTURE — fictional court, parties, and case number, for pipeline testing only]
+
+IN THE FICTIONAL COURT OF FIRST INSTANCE
+OF THE SPECIAL ADMINISTRATIVE REGION OF EXAMPLIA
+
+ACTION NO. HCA 0000/2026
+
+BETWEEN
+
+BRIGHT HARBOUR ENGINEERING LIMITED    Plaintiff
+
+and
+
+GOLDEN RIVER CONSTRUCTION LIMITED     Defendant
+
+---
+
+RULING ON PROCEDURAL DIRECTIONS
+(Handed down on 12 August 2026)
+
+1. This is the Plaintiff's application for directions following the Defendant's failure to file its Defence within the time originally ordered.
+
+2. The Plaintiff commenced this action on 3 March 2026, claiming approximately HK$4,200,000 in outstanding payments under a construction subcontract dated 10 January 2025. The Defendant filed an Acknowledgment of Service on 20 March 2026 but has not yet filed a Defence.
+
+3. Having heard counsel for both parties, and noting the Defendant's explanation that its previous solicitors ceased to act in May 2026, I am satisfied that a short further extension is appropriate in the interests of justice, on terms that protect the Plaintiff against further delay.
+
+ORDER
+
+(1) The Defendant shall file and serve its Defence, if any, by 4:00pm on 15 September 2026. Time is of the essence; no further extension will be granted save in exceptional circumstances.
+
+(2) If the Defendant fails to comply with paragraph (1) above, the Plaintiff has liberty to apply for judgment in default without further order of this Court.
+
+(3) The parties shall file a joint case management questionnaire within 14 days of the filing of the Defence.
+
+(4) Costs of this application shall be costs in the cause.
+
+(5) Liberty to apply.
+
+Dated this 12th day of August 2026.
+
+Registrar
+Fictional Court of First Instance

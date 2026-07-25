@@ -1,0 +1,22 @@
+[SYNTHETIC TEST FIXTURE — fictional parties, for pipeline testing only]
+
+SUPPLY AGREEMENT
+Between Ficticorp Trading Limited ("Supplier") and Sample Bay Retail Limited ("Buyer")
+
+14. FORCE MAJEURE
+
+14.1 Neither party shall be liable for any failure or delay in performing its obligations under this Agreement to the extent that such failure or delay is caused by a Force Majeure Event.
+
+14.2 "Force Majeure Event" means any event or circumstance beyond the reasonable control of the affected party, including but not limited to: (a) fire, flood, typhoon, or other act of God; (b) war, civil unrest, or act of terrorism; (c) government order, embargo, or change in law; (d) strikes or industrial action not caused by the affected party; and (e) failure of a public utility or telecommunications network.
+
+14.3 A party seeking to rely on clause 14.1 (the "Affected Party") shall, within 5 business days of the Force Majeure Event arising, give written notice to the other party specifying the nature of the event and its estimated impact on performance.
+
+14.4 The Affected Party shall use reasonable endeavours to mitigate the effect of the Force Majeure Event and to resume performance as soon as reasonably practicable.
+
+14.5 If a Force Majeure Event prevents the Affected Party from performing its material obligations for a continuous period exceeding 60 days, either party may terminate this Agreement by written notice, without liability to the other party save for sums accrued due before the date of termination.
+
+14.6 For the avoidance of doubt, a shortage of funds or increase in the cost of raw materials shall not, of itself, constitute a Force Majeure Event under this clause.
+
+15. NOTICES
+
+15.1 Any notice under clause 14 shall be in writing and delivered by hand, registered post, or email with confirmation of receipt, to the addresses specified in Schedule 1.

@@ -77,7 +77,7 @@ The tool pairs a front end (buildable with Claude/Claude Code) with a swappable 
 
 | Persona | Who they are | What they need | Tone |
 |---|---|---|---|
-| **General Public** | A layperson with no legal training — e.g. a tenant, a consumer, a job applicant reading a notice addressed to them | To understand what a document means for them and what (if anything) they need to do | Warm, calm, non-alarming |
+| **General Public** | A layperson with no legal training — e.g. a tenant, a consumer, a job applicant reading a notice addressed to them | To understand what a document means for them and what (if anything) they need to do — using everyday analogies when explaining complex legal principles, and explaining concepts as if the audience is 10 years old | Warm, calm, non-alarming |
 | **Business Executive** | A commercial decision-maker (C-suite, GM, non-legal manager) | A fast, triage-ready read on risk, obligations, deadlines, and financial exposure | Direct, commercially framed |
 | **Disputes Client** | An individual or corporate client currently in a dispute/arbitration/litigation, reading a judgment, pleading, or procedural order | To understand where the matter stands, what just happened, and what's next | Measured, honest, empathetic |
 
@@ -85,8 +85,7 @@ The tool pairs a front end (buildable with Claude/Claude Code) with a swappable 
 
 | Actor | Role |
 |---|---|
-| **Uploading Practitioner** | The lawyer/paralegal who uploads the source document and selects persona(s) and jurisdiction |
-| **Reviewing Solicitor** | Reviews and approves AI-simplified output before it is sent to a real client — this human checkpoint matters, see [Section 13](#13-compliance--risk-requirements) |
+| **Practitioner** | The lawyer/paralegal who uploads the source document and selects persona(s) and jurisdiction, and who also reviews and approves the AI-simplified output before it is sent to a real client — this human checkpoint matters, see [Section 13](#13-compliance--risk-requirements) |
 
 ---
 
@@ -114,8 +113,7 @@ The tool pairs a front end (buildable with Claude/Claude Code) with a swappable 
 
 | Stakeholder | Interest |
 |---|---|
-| **Uploading practitioners** | Primary day-to-day users; need speed and reliability |
-| **Reviewing solicitors** | Accountable for anything sent to a client; need visibility and an efficient review flow |
+| **Practitioners (uploading & reviewing)** | Same group of people acting in both roles; need speed and reliability when uploading, and visibility plus an efficient review flow when reviewing — they are accountable for anything sent to a client |
 | **Firm risk/compliance function** | Needs assurance on confidentiality, data handling, and professional-conduct alignment |
 | **Business executives / commercial clients** | End readers of one output persona; need fast, trustworthy triage information |
 | **Disputes clients** | End readers of another output persona; need clarity without false reassurance |
@@ -128,7 +126,7 @@ The tool pairs a front end (buildable with Claude/Claude Code) with a swappable 
 
 Grouped by epic. These are the business-level requirements the build must satisfy.
 
-### Epic A — Upload & Configuration (Uploading Practitioner)
+### Epic A — Upload, Configuration & Review (Practitioner)
 
 | ID | Requirement |
 |---|---|
@@ -138,16 +136,13 @@ Grouped by epic. These are the business-level requirements the build must satisf
 | BR-4 | Users can set the governing jurisdiction (default: Hong Kong), so foreign legal concepts aren't misapplied (e.g. US-style "discovery" vs. HK disclosure). |
 | BR-5 | Users can generate bilingual output (English / Traditional Chinese) from the same source pass, so nothing gets lost in a secondary translation step. |
 | BR-6 | Confidential or privileged documents are never used for model training and are purged from any cache after processing. |
-
-### Epic B — Human Review (Reviewing Solicitor)
-
-| ID | Requirement |
-|---|---|
-| BR-7 | Reviewing solicitors see AI output next to the original source with clause references, to quickly verify accuracy before anything is sent externally. |
+| BR-7 | Practitioners see AI output next to the original source with clause references, to quickly verify accuracy before anything is sent externally. |
 | BR-8 | Any low-confidence or ambiguous simplification is flagged in-line, so the reviewer knows exactly what to double-check rather than re-reading the whole thing. |
 | BR-9 | An audit trail records who generated what, when, from which source, and with what edits before sending — a compliance record for the firm. |
 
-### Epic C — General Public Reader Output
+*(Upload/configuration and review were previously split into separate epics for the Uploading Practitioner and Reviewing Solicitor. Since these are the same group of people, per [Section 6](#6-stakeholders), they're now one epic.)*
+
+### Epic B — General Public Reader Output
 
 | ID | Requirement |
 |---|---|
@@ -155,8 +150,9 @@ Grouped by epic. These are the business-level requirements the build must satisf
 | BR-11 | Output includes a short glossary of unavoidable legal terms (e.g. "indemnity," "without prejudice"). |
 | BR-12 | Output includes a plain "what you might need to do" section, without formal legal advice or outcome prediction. |
 | BR-13 | Reading level is capped at roughly a Hong Kong secondary-school English standard (or plain vernacular Chinese), assuming no prior legal literacy. |
+| BR-25 | Complex legal principles are explained using everyday analogies, at a level a 10-year-old could follow, without losing legal accuracy. |
 
-### Epic D — Business Executive Reader Output
+### Epic C — Business Executive Reader Output
 
 | ID | Requirement |
 |---|---|
@@ -164,8 +160,9 @@ Grouped by epic. These are the business-level requirements the build must satisf
 | BR-15 | Obligations, deadlines, and exposure are presented in a risk table with a traffic-light rating. |
 | BR-16 | Financial exposure is shown in HKD (alongside the original currency if different). |
 | BR-17 | Clause numbers are preserved as cross-references so the legal team can find the source instantly. |
+| BR-26 | Output includes a procedural timeline showing each remaining step (e.g. response, filing, hearing), its expected duration, and its indicative cost, so executives can weigh speed and cost trade-offs before routing internally. |
 
-### Epic E — Disputes Client Reader Output
+### Epic D — Disputes Client Reader Output
 
 | ID | Requirement |
 |---|---|
@@ -173,8 +170,9 @@ Grouped by epic. These are the business-level requirements the build must satisf
 | BR-19 | Upcoming dates and deadlines (hearings, limitation periods, filing dates) are pulled into a clear timeline. |
 | BR-20 | Risk is described honestly but without predicting who will win. |
 | BR-21 | Without-prejudice or settlement-sensitive content is handled carefully and never conflated with the open record. |
+| BR-27 | Each stage in the timeline (BR-19) carries an indicative duration and cost estimate, so the client can see how much time and expense each remaining step is likely to involve. |
 
-### Epic F — Cross-Cutting Platform Features
+### Epic E — Cross-Cutting Platform Features
 
 | ID | Requirement |
 |---|---|
@@ -234,11 +232,14 @@ or letter addressed to them personally.
 Reading level: roughly Hong Kong secondary-school English (~Grade 8), or
 plain vernacular Traditional Chinese — minimise classical/legalistic
 constructions (e.g. 「茲」「本人」) in Chinese output.
-Tone: warm, calm, non-alarming, never patronising.
+Tone: warm, calm, non-alarming, never patronising. Use everyday analogies to
+explain complex legal principles, and explain concepts as if the audience is
+10 years old — without dumbing down the legal substance.
 
 Structure:
 - "In short" — one sentence at the top
-- "What this means for you" — 2–4 short sentences
+- "What this means for you" — 2–4 short sentences, using an everyday analogy
+  wherever a legal concept would otherwise need jargon
 - "Key terms explained" — max 5 glossary entries
 - "What you might need to do" — practical/procedural only, never advisory
 
@@ -268,6 +269,9 @@ Structure:
   deadline, recommended internal routing (e.g. "route to Legal")
 - Risk table: Obligation | Deadline | Exposure (HKD, original currency
   alongside if different) | Risk rating (Low/Medium/High)
+- Procedural timeline: Step | Expected duration | Indicative cost (HKD), so
+  the reader can weigh speed and cost trade-offs before deciding how to
+  route the matter internally
 - Commercial implications — 2–3 sentences
 - Source cross-references for the legal team
 
@@ -297,7 +301,9 @@ Structure:
 - "Where things stand" — current procedural position, plainly stated
 - "What just happened" — plain explanation of the document/order
 - "What happens next" — timeline of upcoming dates, carried through
-  exactly (hearings, limitation periods, filing deadlines)
+  exactly (hearings, limitation periods, filing deadlines), each paired with
+  an indicative duration and cost estimate for that stage so the client can
+  see the time and expense involved, not just the date
 - "Points to be aware of" — risk/exposure stated honestly, without
   predicting who will succeed
 
@@ -337,6 +343,9 @@ Every generation must return structured JSON (not freeform prose), so output is 
   ],
   "key_risks": [
     { "issue": "Late payment penalty clause", "rating": "medium", "exposure_hkd": "HK$120,000" }
+  ],
+  "procedure_timeline": [
+    { "step": "File defence", "expected_duration": "2-4 weeks", "estimated_cost_hkd": "HK$30,000-50,000" }
   ],
   "source_references": ["cl. 4.2", "para 17"],
   "confidence_flags": ["Clause 9.3 is ambiguous as to notice period — flagged, not resolved"],

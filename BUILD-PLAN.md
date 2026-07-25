@@ -94,11 +94,12 @@ Goal (per [business-specification.md §17](business-specification.md#17-delivery
 **Checklist:**
 - [ ] Base rules text matches the business spec exactly (don't paraphrase — the wording encodes the guardrails)
 - [ ] `buildSystemPrompt` unit-tested with a snapshot test
+- [ ] General Public output explains complex legal concepts with an everyday analogy, at roughly a 10-year-old's level, per BR-25 ([business-specification.md §8.2](business-specification.md#82-persona-module--general-public))
 
 ### Task 1.2 — Structured output schema + types
 
 **Prompt for Claude Code:**
-> Define a TypeScript type/interface in `lib/llm/schema.ts` matching the JSON schema in [business-specification.md §9](business-specification.md#9-structured-output-schema) exactly (persona, language, document_type, in_short, simplified_text, glossary, key_dates, key_risks, source_references, confidence_flags, disclaimer). Add a Zod schema alongside it so API responses from the LLM can be validated at runtime, not just typed at compile time.
+> Define a TypeScript type/interface in `lib/llm/schema.ts` matching the JSON schema in [business-specification.md §9](business-specification.md#9-structured-output-schema) exactly (persona, language, document_type, in_short, simplified_text, glossary, key_dates, key_risks, procedure_timeline, source_references, confidence_flags, disclaimer). Add a Zod schema alongside it so API responses from the LLM can be validated at runtime, not just typed at compile time.
 
 **Checklist:**
 - [ ] Zod schema validates a hand-written example JSON object matching §9
@@ -156,7 +157,9 @@ Goal: file upload + OCR, all three personas generated in parallel, glossary tool
 **Checklist:**
 - [ ] All 3 personas produce structured output on each of the 3 fixtures
 - [ ] Business Executive output includes a risk table with HKD exposure figures
+- [ ] Business Executive output includes a procedural timeline (step, expected duration, indicative cost) per BR-26
 - [ ] Disputes Client output never predicts a case outcome (spot-check manually)
+- [ ] Disputes Client timeline entries each carry a duration/cost estimate, not just a date, per BR-27
 
 ### Task 2.2 — Parallel multi-persona generation
 
