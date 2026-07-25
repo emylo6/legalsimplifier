@@ -48,9 +48,12 @@ model Review {
   generationId String    @unique
   generation   Generation @relation(fields: [generationId], references: [id])
   reviewer     String?
-  // pending | approved | rejected | edited - SQLite has no native enum type,
-  // so this is validated in application code (see ReviewStatus in app/api/transform/route.ts).
+  // pending | approved | rejected | changes_requested - SQLite has no native enum type,
+  // so this is validated in application code (see ReviewStatus in lib/review/status.ts).
+  // "approved" is a terminal state (Task 3.4): once set, the review route refuses further changes.
   status       String    @default("pending")
+  // Reviewer's corrected text, kept separate from Generation.output so the original
+  // AI draft is never overwritten - the audit trail needs both (BR-9).
   editedText   String?
   reviewedAt   DateTime?
 }
