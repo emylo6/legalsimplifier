@@ -21,7 +21,3 @@ export function isReviewAction(value: unknown): value is ReviewAction {
 export function statusForAction(action: ReviewAction): ReviewStatus {
   return ACTION_TO_STATUS[action];
 }
-
-// No auth yet (Task 3.6 will replace this), matching the PLACEHOLDER_UPLOADER
-// pattern already used for Document.uploader in app/api/transform/route.ts.
-export const PLACEHOLDER_REVIEWER = "local-dev-reviewer";

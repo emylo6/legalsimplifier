@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { transformDocument } from "@/lib/llm/transform";
 import { selfCheckOutput } from "@/lib/llm/selfCheck";
 import { prisma } from "@/lib/db";
+import { auth } from "@/auth";
 import type { Persona } from "@/lib/personas";
 import type { StructuredOutput } from "@/lib/llm/schema";
 
@@ -11,8 +12,6 @@ const VALID_PERSONAS: readonly Persona[] = ["general_public", "business_executiv
 
 // Hong Kong is the default/primary jurisdiction (business-specification.md §14).
 const DEFAULT_JURISDICTION = "HK";
-// BR-9 audit trail needs an uploader on every Document; auth (Task 3.6) will replace this.
-const PLACEHOLDER_UPLOADER = "local-dev-user";
 
 interface TransformRequestBody {
   text?: unknown;
@@ -37,6 +36,13 @@ function isPersona(value: unknown): value is Persona {
 }
 
 export async function POST(request: Request) {
+  // Middleware already rejects unauthenticated requests; re-fetching the session here
+  // is what ties Document.uploaderId to a real user (BR-9), not just a gate.
+  const session = await auth();
+  if (!session?.user?.id) {
+    return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+  }
+
   let body: TransformRequestBody;
   try {
     body = await request.json();
@@ -87,7 +93,7 @@ export async function POST(request: Request) {
       sourceText: text,
       fileName: typeof fileName === "string" && fileName.length > 0 ? fileName : null,
       jurisdiction: typeof jurisdiction === "string" && jurisdiction.length > 0 ? jurisdiction : DEFAULT_JURISDICTION,
-      uploader: PLACEHOLDER_UPLOADER,
+      uploaderId: session.user.id,
     },
   });
 
