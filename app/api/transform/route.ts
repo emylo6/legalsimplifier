@@ -3,12 +3,13 @@ import { transformDocument } from "@/lib/llm/transform";
 import { selfCheckOutput } from "@/lib/llm/selfCheck";
 import { prisma } from "@/lib/db";
 import { auth } from "@/auth";
-import type { Persona } from "@/lib/personas";
+import type { Language, Persona } from "@/lib/personas";
 import type { StructuredOutput } from "@/lib/llm/schema";
 
 const MAX_TEXT_LENGTH = 20_000;
 const MAX_PERSONAS_PER_REQUEST = 3;
 const VALID_PERSONAS: readonly Persona[] = ["general_public", "business_executive", "disputes_client"];
+const VALID_LANGUAGES: readonly Language[] = ["en", "zh-Hant", "bilingual"];
 
 // Hong Kong is the default/primary jurisdiction (business-specification.md §14).
 const DEFAULT_JURISDICTION = "HK";
@@ -33,6 +34,10 @@ export interface PersonaResult {
 
 function isPersona(value: unknown): value is Persona {
   return typeof value === "string" && (VALID_PERSONAS as string[]).includes(value);
+}
+
+function isLanguage(value: unknown): value is Language {
+  return typeof value === "string" && (VALID_LANGUAGES as string[]).includes(value);
 }
 
 export async function POST(request: Request) {
@@ -79,9 +84,9 @@ export async function POST(request: Request) {
 
   const uniquePersonas = Array.from(new Set(personas as Persona[]));
 
-  if (language !== "en") {
+  if (!isLanguage(language)) {
     return NextResponse.json(
-      { error: "language must be 'en' (the only language implemented so far)" },
+      { error: `language must be one of: ${VALID_LANGUAGES.join(", ")}` },
       { status: 400 }
     );
   }

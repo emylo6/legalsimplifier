@@ -2,8 +2,8 @@
 
 import { useState, type ChangeEvent, type DragEvent } from "react";
 import { Button } from "@/components/ui/button";
-import { PersonaOutput } from "@/components/PersonaOutput";
-import type { Persona } from "@/lib/personas";
+import { PersonaOutputPanel } from "@/components/PersonaOutput";
+import type { Language, Persona } from "@/lib/personas";
 import type { PersonaResult } from "@/app/api/transform/route";
 
 const PERSONA_LABELS: Record<Persona, string> = {
@@ -14,11 +14,20 @@ const PERSONA_LABELS: Record<Persona, string> = {
 
 const PERSONA_OPTIONS = Object.keys(PERSONA_LABELS) as Persona[];
 
+const LANGUAGE_LABELS: Record<Language, string> = {
+  en: "English",
+  "zh-Hant": "Traditional Chinese",
+  bilingual: "Bilingual (English + Traditional Chinese)",
+};
+
+const LANGUAGE_OPTIONS = Object.keys(LANGUAGE_LABELS) as Language[];
+
 const ACCEPTED_FILE_EXTENSIONS = [".docx", ".pdf", ".txt"];
 
 export default function Home() {
   const [sourceText, setSourceText] = useState("");
   const [selectedPersonas, setSelectedPersonas] = useState<Persona[]>(["general_public"]);
+  const [language, setLanguage] = useState<Language>("en");
   const [results, setResults] = useState<PersonaResult[] | null>(null);
   const [activeTab, setActiveTab] = useState<Persona | null>(null);
   const [loading, setLoading] = useState(false);
@@ -75,7 +84,7 @@ export default function Home() {
       const response = await fetch("/api/transform", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: sourceText, personas: selectedPersonas, language: "en" }),
+        body: JSON.stringify({ text: sourceText, personas: selectedPersonas, language }),
       });
       const data = await response.json();
       if (!response.ok) {
@@ -150,6 +159,21 @@ export default function Home() {
           ))}
         </div>
 
+        <label className="flex items-center gap-2 text-sm">
+          Language
+          <select
+            className="rounded-md border border-border bg-background px-2 py-1 text-sm"
+            value={language}
+            onChange={(event) => setLanguage(event.target.value as Language)}
+          >
+            {LANGUAGE_OPTIONS.map((option) => (
+              <option key={option} value={option}>
+                {LANGUAGE_LABELS[option]}
+              </option>
+            ))}
+          </select>
+        </label>
+
         <div>
           <Button
             onClick={handleSimplify}
@@ -193,7 +217,7 @@ export default function Home() {
             </div>
 
             {activeResult && activeResult.success && activeResult.data && (
-              <PersonaOutput data={activeResult.data} />
+              <PersonaOutputPanel data={activeResult.data} />
             )}
 
             {activeResult && !activeResult.success && (

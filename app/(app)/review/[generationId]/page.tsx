@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
-import { PersonaOutput } from "@/components/PersonaOutput";
+import { PersonaOutputPanel } from "@/components/PersonaOutput";
 import { ReviewActions } from "@/components/ReviewActions";
 import { StructuredOutputSchema } from "@/lib/llm/schema";
 import type { ReviewStatus } from "@/lib/review/status";
@@ -58,7 +58,7 @@ export default async function ReviewDetailPage({
         </div>
 
         <div className="flex flex-col gap-6">
-          <PersonaOutput data={displayData} />
+          <PersonaOutputPanel data={displayData} />
           <ReviewActions generationId={generation.id} status={status} initialText={displayData.simplified_text} />
 
           {status === "approved" && (

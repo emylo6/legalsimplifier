@@ -6,7 +6,7 @@ import DOMPurify from "dompurify";
 import { Tooltip } from "@base-ui/react/tooltip";
 import { wrapGlossaryTerms } from "@/lib/glossary/highlightTerms";
 import { annotateConfidenceFlags } from "@/lib/llm/confidenceFlags";
-import type { GlossaryEntry, StructuredOutput } from "@/lib/llm/schema";
+import { selectZhHantView, type GlossaryEntry, type StructuredOutput } from "@/lib/llm/schema";
 
 function renderMarkdown(text: string, glossary: GlossaryEntry[]): string {
   return DOMPurify.sanitize(marked.parse(wrapGlossaryTerms(text, glossary), { async: false }) as string);
@@ -166,6 +166,27 @@ export function PersonaOutput({ data }: { data: StructuredOutput }) {
       )}
 
       <p className="text-xs italic text-muted-foreground">{data.disclaimer}</p>
+    </div>
+  );
+}
+
+// Task 4.1: bilingual generations carry English (top-level fields) and Traditional Chinese
+// (zh_hant) from the same model call - shown side by side rather than as separate tabs, so a
+// reviewer can compare them directly. Falls back to the plain single-column view otherwise.
+export function PersonaOutputPanel({ data }: { data: StructuredOutput }) {
+  const zhHantView = selectZhHantView(data);
+  if (!zhHantView) return <PersonaOutput data={data} />;
+
+  return (
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div className="flex flex-col gap-2">
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">English</h3>
+        <PersonaOutput data={data} />
+      </div>
+      <div className="flex flex-col gap-2">
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">繁體中文</h3>
+        <PersonaOutput data={zhHantView} />
+      </div>
     </div>
   );
 }
