@@ -11,3 +11,46 @@ generator client {
 datasource db {
   provider = "sqlite"
 }
+
+// BR-9 audit trail: who generated what, when, from what source, what was
+// changed before sending. Document -> Generation -> Review, one review row
+// per generation (extended later by the approval workflow in Task 3.4).
+
+model Document {
+  id           String       @id @default(cuid())
+  sourceText   String
+  fileName     String?
+  jurisdiction String
+  // Real identity awaits auth (Task 3.6) - a placeholder string until then.
+  uploader     String
+  createdAt    DateTime     @default(now())
+  generations  Generation[]
+}
+
+model Generation {
+  id         String    @id @default(cuid())
+  documentId String
+  document   Document  @relation(fields: [documentId], references: [id])
+  persona    String
+  language   String
+  // Model/version string used for this generation, e.g. "deepseek-chat".
+  model      String
+  // Structured output (business-specification.md §9), serialized as JSON.
+  output          String
+  // Duplicated out of `output` so reviewers/UI can query flags without parsing the full JSON blob.
+  confidenceFlags String
+  createdAt       DateTime @default(now())
+  review          Review?
+}
+
+model Review {
+  id           String    @id @default(cuid())
+  generationId String    @unique
+  generation   Generation @relation(fields: [generationId], references: [id])
+  reviewer     String?
+  // pending | approved | rejected | edited - SQLite has no native enum type,
+  // so this is validated in application code (see ReviewStatus in app/api/transform/route.ts).
+  status       String    @default("pending")
+  editedText   String?
+  reviewedAt   DateTime?
+}

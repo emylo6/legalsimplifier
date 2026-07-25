@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { transformDocument } from "@/lib/llm/transform";
+import { prisma } from "@/lib/db";
 import type { Persona } from "@/lib/personas";
 import type { StructuredOutput } from "@/lib/llm/schema";
 
@@ -7,10 +8,17 @@ const MAX_TEXT_LENGTH = 20_000;
 const MAX_PERSONAS_PER_REQUEST = 3;
 const VALID_PERSONAS: readonly Persona[] = ["general_public", "business_executive", "disputes_client"];
 
+// Hong Kong is the default/primary jurisdiction (business-specification.md §14).
+const DEFAULT_JURISDICTION = "HK";
+// BR-9 audit trail needs an uploader on every Document; auth (Task 3.6) will replace this.
+const PLACEHOLDER_UPLOADER = "local-dev-user";
+
 interface TransformRequestBody {
   text?: unknown;
   personas?: unknown;
   language?: unknown;
+  fileName?: unknown;
+  jurisdiction?: unknown;
 }
 
 export interface PersonaResult {
@@ -18,6 +26,9 @@ export interface PersonaResult {
   success: boolean;
   data?: StructuredOutput;
   error?: string;
+  // Present on success only - lets the client (and the future review UI) address this generation directly.
+  generationId?: string;
+  reviewId?: string;
 }
 
 function isPersona(value: unknown): value is Persona {
@@ -32,7 +43,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Request body must be valid JSON" }, { status: 400 });
   }
 
-  const { text, personas, language } = body;
+  const { text, personas, language, fileName, jurisdiction } = body;
 
   if (typeof text !== "string" || text.trim().length === 0) {
     return NextResponse.json({ error: "text must be a non-empty string" }, { status: 400 });
@@ -68,12 +79,35 @@ export async function POST(request: Request) {
     );
   }
 
+  // BR-9 audit trail: persist the source once per request, regardless of how the
+  // individual persona generations below turn out.
+  const document = await prisma.document.create({
+    data: {
+      sourceText: text,
+      fileName: typeof fileName === "string" && fileName.length > 0 ? fileName : null,
+      jurisdiction: typeof jurisdiction === "string" && jurisdiction.length > 0 ? jurisdiction : DEFAULT_JURISDICTION,
+      uploader: PLACEHOLDER_UPLOADER,
+    },
+  });
+
   // Run every persona's transform independently so one failure doesn't drop the others.
   const results: PersonaResult[] = await Promise.all(
     uniquePersonas.map(async (persona): Promise<PersonaResult> => {
       try {
         const data = await transformDocument(text, { persona, language });
-        return { persona, success: true, data };
+        const generation = await prisma.generation.create({
+          data: {
+            documentId: document.id,
+            persona,
+            language,
+            model: process.env.DEEPSEEK_MODEL ?? "unknown",
+            output: JSON.stringify(data),
+            confidenceFlags: JSON.stringify(data.confidence_flags),
+            review: { create: {} }, // defaults to status "pending", per BR-9
+          },
+          include: { review: true },
+        });
+        return { persona, success: true, data, generationId: generation.id, reviewId: generation.review!.id };
       } catch (error) {
         const message = error instanceof Error ? error.message : "Unknown error";
         return { persona, success: false, error: `Transformation failed: ${message}` };
@@ -81,5 +115,5 @@ export async function POST(request: Request) {
     })
   );
 
-  return NextResponse.json({ results });
+  return NextResponse.json({ documentId: document.id, results });
 }
