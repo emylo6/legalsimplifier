@@ -1,11 +1,15 @@
 import { buildSystemPrompt, type PersonaConfig } from "@/lib/personas";
 import { StructuredOutputSchema, type StructuredOutput } from "./schema";
-import { callDeepSeekJson } from "./deepseekClient";
+import { callLlmJson, resolveProvider } from "./provider";
 
+// Task 4.4: the drafting provider is selected via DRAFT_PROVIDER ("deepseek" | "claude"),
+// so swapping providers is an env-only change - this function's signature and every caller
+// (app/api/transform/route.ts) are untouched either way.
 export async function transformDocument(
   text: string,
   personaConfig: PersonaConfig
 ): Promise<StructuredOutput> {
   const systemPrompt = buildSystemPrompt(personaConfig);
-  return callDeepSeekJson(systemPrompt, text, StructuredOutputSchema);
+  const provider = resolveProvider(process.env.DRAFT_PROVIDER);
+  return callLlmJson(provider, systemPrompt, text, StructuredOutputSchema);
 }

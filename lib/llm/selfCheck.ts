@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { callDeepSeekJson } from "./deepseekClient";
+import { callLlmJson, resolveProvider } from "./provider";
 import type { StructuredOutput } from "./schema";
 
 const SelfCheckResultSchema = z.object({
@@ -9,8 +9,9 @@ const SelfCheckResultSchema = z.object({
 // Second pass per business-specification.md §11 step 7: compares the drafted output back
 // against the source for dropped conditions, invented facts, or fabricated citations - the
 // mandatory guardrail (§13, BR-9) that must run before a generation reaches a human reviewer.
-// Single-model configuration for now (same DeepSeek model as drafting) - see §11's
-// "two-model" option for a stronger-model upgrade path in Phase 4.
+// Task 4.2: provider is selected independently of the drafting pass via SELF_CHECK_PROVIDER
+// ("deepseek" | "claude") - defaults to "deepseek" (same-model check, the Phase 0-3
+// baseline); set to "claude" for §11's "two-model" (draft cheap, check strong) configuration.
 const SELF_CHECK_SYSTEM_PROMPT = `You are a legal-accuracy checker, not a drafter. You will be given a source legal text and a structured plain-language simplification of it, as JSON with "source_text" and "structured_output" fields. Compare them carefully and identify only:
 
 1. Any condition, exception, carve-out, deadline, or number present in the source text that was dropped or altered in structured_output.
@@ -23,6 +24,7 @@ Respond with JSON only, matching exactly this shape: {"confidence_flags": string
 
 export async function selfCheckOutput(sourceText: string, output: StructuredOutput): Promise<string[]> {
   const userContent = JSON.stringify({ source_text: sourceText, structured_output: output });
-  const result = await callDeepSeekJson(SELF_CHECK_SYSTEM_PROMPT, userContent, SelfCheckResultSchema);
+  const provider = resolveProvider(process.env.SELF_CHECK_PROVIDER);
+  const result = await callLlmJson(provider, SELF_CHECK_SYSTEM_PROMPT, userContent, SelfCheckResultSchema);
   return result.confidence_flags;
 }
