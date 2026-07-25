@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { PersonaOutputPanel } from "@/components/PersonaOutput";
 import { ReviewActions } from "@/components/ReviewActions";
+import { RatingForm } from "@/components/RatingForm";
 import { StructuredOutputSchema } from "@/lib/llm/schema";
 import type { ReviewStatus } from "@/lib/review/status";
 
@@ -76,6 +77,14 @@ export default async function ReviewDetailPage({
                 </a>
               </div>
             </div>
+          )}
+
+          {status === "approved" && (
+            <RatingForm
+              generationId={generation.id}
+              initialRating={generation.rating}
+              initialComment={generation.ratingComment}
+            />
           )}
         </div>
       </div>

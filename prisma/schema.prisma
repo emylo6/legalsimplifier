@@ -54,6 +54,11 @@ model Generation {
   confidenceFlags String
   createdAt       DateTime @default(now())
   review          Review?
+  // BR-23 feedback loop (Task 4.3): 1-5 quality rating + optional comment on an
+  // approved generation, so glossary/prompt gaps surface over time. Nullable -
+  // most generations are never rated.
+  rating          Int?
+  ratingComment   String?
 }
 
 model Review {

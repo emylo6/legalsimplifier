@@ -17,6 +17,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <Link href="/review" className="text-muted-foreground hover:underline">
           Review queue
         </Link>
+        <Link href="/dashboard" className="text-muted-foreground hover:underline">
+          Dashboard
+        </Link>
         <span className="ml-auto flex items-center gap-4 text-muted-foreground">
           {session?.user?.email}
           <SignOutButton />
