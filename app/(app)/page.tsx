@@ -6,6 +6,7 @@ import DOMPurify from "dompurify";
 import { Tooltip } from "@base-ui/react/tooltip";
 import { Button } from "@/components/ui/button";
 import { wrapGlossaryTerms } from "@/lib/glossary/highlightTerms";
+import { annotateConfidenceFlags } from "@/lib/llm/confidenceFlags";
 import type { GlossaryEntry, StructuredOutput } from "@/lib/llm/schema";
 import type { Persona } from "@/lib/personas";
 import type { PersonaResult } from "@/app/api/transform/route";
@@ -28,6 +29,10 @@ function findGlossaryTermElement(target: EventTarget | null): HTMLElement | null
 
 function PersonaOutput({ data }: { data: StructuredOutput }) {
   const [tooltip, setTooltip] = useState<{ anchor: HTMLElement; term: string; explanation: string } | null>(null);
+  // BR-9/§13: confidence flags must be visible next to the text they concern, not buried.
+  // Flags citing a clause/paragraph reference get an inline badge there; anything that can't
+  // be located inline still surfaces, in the panel below, rather than being dropped.
+  const { annotatedText, unmatchedFlags } = annotateConfidenceFlags(data.simplified_text, data.confidence_flags);
 
   function openTooltipFor(element: HTMLElement) {
     setTooltip({
@@ -61,12 +66,28 @@ function PersonaOutput({ data }: { data: StructuredOutput }) {
         <p className="text-base font-medium">{data.in_short}</p>
       </div>
 
+      {unmatchedFlags.length > 0 && (
+        <div className="flex flex-col gap-2 rounded-lg border border-amber-400 bg-amber-50 p-3 dark:border-amber-700 dark:bg-amber-950">
+          <h2 className="text-sm font-medium text-amber-900 dark:text-amber-200">Flagged for review</h2>
+          <div className="flex flex-wrap gap-2">
+            {unmatchedFlags.map((flag, index) => (
+              <span
+                key={index}
+                className="inline-flex items-center rounded-full bg-amber-100 px-2 py-1 text-xs font-medium text-amber-900 dark:bg-amber-900 dark:text-amber-100"
+              >
+                ⚠ {flag}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div
         onMouseOver={handleMouseOver}
         onMouseOut={handleMouseOut}
         onClick={handleClick}
         className="rounded-lg border border-border bg-background p-4 text-sm leading-relaxed [&_h1]:mb-2 [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:mt-4 [&_h2]:mb-2 [&_h2]:text-base [&_h2]:font-semibold [&_h3]:font-semibold [&_li]:mb-1 [&_p]:mb-2 [&_strong]:font-semibold [&_ul]:mb-2 [&_ul]:list-disc [&_ul]:pl-5"
-        dangerouslySetInnerHTML={{ __html: renderMarkdown(data.simplified_text, data.glossary) }}
+        dangerouslySetInnerHTML={{ __html: renderMarkdown(annotatedText, data.glossary) }}
       />
 
       <Tooltip.Root open={tooltip !== null} onOpenChange={(open) => !open && setTooltip(null)}>

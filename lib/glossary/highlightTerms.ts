@@ -1,6 +1,6 @@
 import type { GlossaryEntry } from "@/lib/llm/schema";
 
-function escapeRegExp(value: string): string {
+export function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 

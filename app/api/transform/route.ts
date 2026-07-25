@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { transformDocument } from "@/lib/llm/transform";
+import { selfCheckOutput } from "@/lib/llm/selfCheck";
 import { prisma } from "@/lib/db";
 import type { Persona } from "@/lib/personas";
 import type { StructuredOutput } from "@/lib/llm/schema";
@@ -94,7 +95,21 @@ export async function POST(request: Request) {
   const results: PersonaResult[] = await Promise.all(
     uniquePersonas.map(async (persona): Promise<PersonaResult> => {
       try {
-        const data = await transformDocument(text, { persona, language });
+        const draft = await transformDocument(text, { persona, language });
+
+        // Self-check pass (business-specification.md §11 step 7): must run before
+        // persistence, but must never lose a generation if the check call itself fails -
+        // record that instead so a reviewer knows the accuracy pass didn't happen.
+        let confidenceFlags = draft.confidence_flags;
+        try {
+          const selfCheckFlags = await selfCheckOutput(text, draft);
+          confidenceFlags = [...draft.confidence_flags, ...selfCheckFlags];
+        } catch (selfCheckError) {
+          const message = selfCheckError instanceof Error ? selfCheckError.message : "Unknown error";
+          confidenceFlags = [...draft.confidence_flags, `Self-check pass could not run: ${message}`];
+        }
+        const data: StructuredOutput = { ...draft, confidence_flags: confidenceFlags };
+
         const generation = await prisma.generation.create({
           data: {
             documentId: document.id,
