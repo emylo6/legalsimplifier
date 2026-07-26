@@ -2,9 +2,9 @@ import { buildSystemPrompt, type PersonaConfig } from "@/lib/personas";
 import { StructuredOutputSchema, type StructuredOutput } from "./schema";
 import { callLlmJson, resolveProvider } from "./provider";
 
-// Task 4.4: the drafting provider is selected via DRAFT_PROVIDER ("deepseek" | "claude"),
-// so swapping providers is an env-only change - this function's signature and every caller
-// (app/api/transform/route.ts) are untouched either way.
+// Task 4.4: the drafting provider is selected via DRAFT_PROVIDER ("gemini" | "deepseek" |
+// "claude", default "gemini"), so swapping providers is an env-only change - this function's
+// signature and every caller (app/api/transform/route.ts) are untouched either way.
 export async function transformDocument(
   text: string,
   personaConfig: PersonaConfig

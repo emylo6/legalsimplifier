@@ -1,10 +1,11 @@
 // ponytail: smallest runnable check for the Task 4.2/4.4 provider-switch logic
-// (lib/llm/provider.ts, lib/llm/anthropicClient.ts) — not a full test suite. Mocks
-// global.fetch; no real API keys or network calls.
+// (lib/llm/provider.ts, lib/llm/anthropicClient.ts, lib/llm/geminiClient.ts) — not a full
+// test suite. Mocks global.fetch; no real API keys or network calls.
 import assert from "node:assert/strict";
 import { z } from "zod";
 import { resolveProvider, callLlmJson } from "../lib/llm/provider.ts";
 import { callClaudeJson } from "../lib/llm/anthropicClient.ts";
+import { callGeminiJson } from "../lib/llm/geminiClient.ts";
 
 const originalFetch = globalThis.fetch;
 const originalEnv = { ...process.env };
@@ -22,12 +23,14 @@ function jsonResponse(body: unknown): Response {
   return new Response(JSON.stringify(body), { status: 200 });
 }
 
-// 1. resolveProvider: only the literal "claude" selects Claude; unset/typo/"deepseek" all
-// fall back to the deepseek default (Phase 0-3 baseline).
+// 1. resolveProvider: only the literal "claude"/"deepseek" select themselves; unset/typo/
+// "gemini" all fall back to the gemini default (now the baseline default).
 assert.equal(resolveProvider("claude"), "claude", 'explicit "claude" selects claude');
 assert.equal(resolveProvider("deepseek"), "deepseek", 'explicit "deepseek" selects deepseek');
-assert.equal(resolveProvider(undefined), "deepseek", "unset env value defaults to deepseek");
-assert.equal(resolveProvider("Claude"), "deepseek", 'only an exact "claude" match selects claude');
+assert.equal(resolveProvider("gemini"), "gemini", 'explicit "gemini" selects gemini');
+assert.equal(resolveProvider(undefined), "gemini", "unset env value defaults to gemini");
+assert.equal(resolveProvider("Claude"), "gemini", 'only an exact "claude" match selects claude');
+assert.equal(resolveProvider("typo"), "gemini", "unrecognised value defaults to gemini");
 
 process.env.ANTHROPIC_API_KEY = "test-key";
 process.env.ANTHROPIC_MODEL = "claude-test-model";
@@ -88,7 +91,57 @@ await assert.rejects(
 );
 process.env.ANTHROPIC_MODEL = "claude-test-model";
 
-// 7. callLlmJson dispatches to the right client based on the resolved provider - the
+process.env.GEMINI_API_KEY = "test-key";
+process.env.GEMINI_MODEL = "gemini-test-model";
+
+// 7. callGeminiJson: happy path parses candidates[0].content.parts[0].text as JSON.
+globalThis.fetch = (async (url: string | URL) => {
+  assert.ok(String(url).includes(":generateContent"), "calls the Gemini generateContent endpoint");
+  return jsonResponse({
+    candidates: [{ content: { parts: [{ text: JSON.stringify({ foo: "bar" }) }] } }],
+  });
+}) as typeof fetch;
+const geminiHappyResult = await callGeminiJson("system", "user", TestSchema);
+assert.deepEqual(geminiHappyResult, { foo: "bar" }, "parses a well-formed Gemini JSON response");
+
+// 8. callGeminiJson: strips a ```json fence around otherwise-valid JSON, same tolerance as
+// callClaudeJson.
+globalThis.fetch = (async () =>
+  jsonResponse({
+    candidates: [{ content: { parts: [{ text: '```json\n{"foo": "fenced"}\n```' }] } }],
+  })) as typeof fetch;
+const geminiFencedResult = await callGeminiJson("system", "user", TestSchema);
+assert.deepEqual(geminiFencedResult, { foo: "fenced" }, "strips a ```json code fence before parsing");
+
+// 9. callGeminiJson: JSON that doesn't match the provided schema is rejected, not coerced.
+globalThis.fetch = (async () =>
+  jsonResponse({
+    candidates: [{ content: { parts: [{ text: JSON.stringify({ foo: 123 }) }] } }],
+  })) as typeof fetch;
+await assert.rejects(
+  () => callGeminiJson("system", "user", TestSchema),
+  /did not match the expected schema/,
+  "rejects a response whose JSON doesn't match the provided schema"
+);
+
+// 10. callGeminiJson: missing GEMINI_API_KEY / GEMINI_MODEL fails fast, mirroring the other
+// two clients' fail-fast on missing key/model env vars.
+delete process.env.GEMINI_API_KEY;
+await assert.rejects(
+  () => callGeminiJson("system", "user", TestSchema),
+  /GEMINI_API_KEY is not set/,
+  "fails fast without GEMINI_API_KEY"
+);
+process.env.GEMINI_API_KEY = "test-key";
+delete process.env.GEMINI_MODEL;
+await assert.rejects(
+  () => callGeminiJson("system", "user", TestSchema),
+  /GEMINI_MODEL is not set/,
+  "fails fast without GEMINI_MODEL"
+);
+process.env.GEMINI_MODEL = "gemini-test-model";
+
+// 11. callLlmJson dispatches to the right client based on the resolved provider - the
 // externally observable difference is which endpoint gets called.
 process.env.DEEPSEEK_API_KEY = "test-key";
 process.env.DEEPSEEK_MODEL = "deepseek-test-model";
@@ -102,6 +155,11 @@ globalThis.fetch = (async (url: string | URL) => {
       stop_reason: "end_turn",
     });
   }
+  if (calledUrl.includes("generativelanguage.googleapis.com")) {
+    return jsonResponse({
+      candidates: [{ content: { parts: [{ text: JSON.stringify({ foo: "gemini" }) }] } }],
+    });
+  }
   return jsonResponse({ choices: [{ message: { content: JSON.stringify({ foo: "deepseek" }) } }] });
 }) as typeof fetch;
 
@@ -112,6 +170,13 @@ assert.deepEqual(claudeDispatch, { foo: "claude" }, 'provider "claude" returns t
 const deepseekDispatch = await callLlmJson("deepseek", "system", "user", TestSchema);
 assert.ok(calledUrl.includes("api.deepseek.com"), 'provider "deepseek" hits the DeepSeek endpoint');
 assert.deepEqual(deepseekDispatch, { foo: "deepseek" }, 'provider "deepseek" returns the DeepSeek response');
+
+const geminiDispatch = await callLlmJson("gemini", "system", "user", TestSchema);
+assert.ok(
+  calledUrl.includes("generativelanguage.googleapis.com"),
+  'provider "gemini" hits the Gemini endpoint'
+);
+assert.deepEqual(geminiDispatch, { foo: "gemini" }, 'provider "gemini" returns the Gemini response');
 
 globalThis.fetch = originalFetch;
 restoreEnv();

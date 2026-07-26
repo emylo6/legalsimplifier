@@ -10,8 +10,8 @@ const SelfCheckResultSchema = z.object({
 // against the source for dropped conditions, invented facts, or fabricated citations - the
 // mandatory guardrail (§13, BR-9) that must run before a generation reaches a human reviewer.
 // Task 4.2: provider is selected independently of the drafting pass via SELF_CHECK_PROVIDER
-// ("deepseek" | "claude") - defaults to "deepseek" (same-model check, the Phase 0-3
-// baseline); set to "claude" for §11's "two-model" (draft cheap, check strong) configuration.
+// ("gemini" | "deepseek" | "claude") - defaults to "gemini"; set to "claude" for §11's
+// "two-model" (draft cheap, check strong) configuration.
 const SELF_CHECK_SYSTEM_PROMPT = `You are a legal-accuracy checker, not a drafter. You will be given a source legal text and a structured plain-language simplification of it, as JSON with "source_text" and "structured_output" fields. Compare them carefully and identify only:
 
 1. Any condition, exception, carve-out, deadline, or number present in the source text that was dropped or altered in structured_output.
