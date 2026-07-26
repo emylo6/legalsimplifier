@@ -88,7 +88,7 @@ export function PersonaOutput({ data }: { data: StructuredOutput }) {
         onMouseOver={handleMouseOver}
         onMouseOut={handleMouseOut}
         onClick={handleClick}
-        className="rounded-lg border border-border bg-background p-4 text-sm leading-relaxed [&_h1]:mb-2 [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:mt-4 [&_h2]:mb-2 [&_h2]:text-base [&_h2]:font-semibold [&_h3]:font-semibold [&_li]:mb-1 [&_p]:mb-2 [&_strong]:font-semibold [&_ul]:mb-2 [&_ul]:list-disc [&_ul]:pl-5"
+        className="rounded-lg border border-border bg-background p-4 text-base leading-relaxed [&_h1]:mb-2 [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:mt-4 [&_h2]:mb-2 [&_h2]:text-base [&_h2]:font-semibold [&_h3]:font-semibold [&_li]:mb-1 [&_p]:mb-2 [&_strong]:font-semibold [&_ul]:mb-2 [&_ul]:list-disc [&_ul]:pl-5"
         dangerouslySetInnerHTML={{ __html: renderedHtml }}
       />
 
@@ -104,8 +104,10 @@ export function PersonaOutput({ data }: { data: StructuredOutput }) {
       </Tooltip.Root>
 
       {data.glossary.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <h2 className="text-sm font-medium text-muted-foreground">Key terms explained</h2>
+        <details className="flex flex-col gap-2">
+          <summary className="cursor-pointer text-sm font-medium text-muted-foreground marker:text-muted-foreground">
+            Key terms explained
+          </summary>
           <dl className="flex flex-col gap-2 text-sm">
             {data.glossary.map((entry) => (
               <div key={entry.term}>
@@ -114,55 +116,63 @@ export function PersonaOutput({ data }: { data: StructuredOutput }) {
               </div>
             ))}
           </dl>
-        </div>
+        </details>
       )}
 
       {data.key_risks.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <h2 className="text-sm font-medium text-muted-foreground">Risk table</h2>
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="border-b border-border text-muted-foreground">
-                <th className="py-1 pr-2 font-medium">Issue</th>
-                <th className="py-1 pr-2 font-medium">Rating</th>
-                <th className="py-1 font-medium">Exposure (HKD)</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.key_risks.map((risk, index) => (
-                <tr key={index} className="border-b border-border/50">
-                  <td className="py-1 pr-2">{risk.issue}</td>
-                  <td className="py-1 pr-2 capitalize">{risk.rating}</td>
-                  <td className="py-1">{risk.exposure_hkd}</td>
+        <details className="flex flex-col gap-2">
+          <summary className="cursor-pointer text-sm font-medium text-muted-foreground marker:text-muted-foreground">
+            Risk table
+          </summary>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-border text-muted-foreground">
+                  <th className="py-1 pr-2 font-medium">Issue</th>
+                  <th className="py-1 pr-2 font-medium">Rating</th>
+                  <th className="py-1 font-medium">Exposure (HKD)</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {data.key_risks.map((risk, index) => (
+                  <tr key={index} className="border-b border-border/50">
+                    <td className="py-1 pr-2">{risk.issue}</td>
+                    <td className="py-1 pr-2 capitalize">{risk.rating}</td>
+                    <td className="py-1">{risk.exposure_hkd}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
       )}
 
       {data.procedure_timeline.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <h2 className="text-sm font-medium text-muted-foreground">Procedural timeline</h2>
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="border-b border-border text-muted-foreground">
-                <th className="py-1 pr-2 font-medium">Step</th>
-                <th className="py-1 pr-2 font-medium">Expected duration</th>
-                <th className="py-1 font-medium">Estimated cost (HKD)</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.procedure_timeline.map((step, index) => (
-                <tr key={index} className="border-b border-border/50">
-                  <td className="py-1 pr-2">{step.step}</td>
-                  <td className="py-1 pr-2">{step.expected_duration}</td>
-                  <td className="py-1">{step.estimated_cost_hkd}</td>
+        <details className="flex flex-col gap-2">
+          <summary className="cursor-pointer text-sm font-medium text-muted-foreground marker:text-muted-foreground">
+            Procedural timeline
+          </summary>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-border text-muted-foreground">
+                  <th className="py-1 pr-2 font-medium">Step</th>
+                  <th className="py-1 pr-2 font-medium">Expected duration</th>
+                  <th className="py-1 font-medium">Estimated cost (HKD)</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {data.procedure_timeline.map((step, index) => (
+                  <tr key={index} className="border-b border-border/50">
+                    <td className="py-1 pr-2">{step.step}</td>
+                    <td className="py-1 pr-2">{step.expected_duration}</td>
+                    <td className="py-1">{step.estimated_cost_hkd}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
       )}
 
       <p className="text-xs italic text-muted-foreground">{data.disclaimer}</p>

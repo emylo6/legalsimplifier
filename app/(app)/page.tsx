@@ -1,8 +1,10 @@
 "use client";
 
-import { useState, type ChangeEvent, type DragEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from "react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { PersonaOutputPanel } from "@/components/PersonaOutput";
+import { SAMPLE_DOCUMENT } from "@/lib/sampleDocument";
 import type { Language, Persona } from "@/lib/personas";
 import type { PersonaResult } from "@/app/api/transform/route";
 
@@ -10,6 +12,13 @@ const PERSONA_LABELS: Record<Persona, string> = {
   general_public: "General Public",
   business_executive: "Business Executive",
   disputes_client: "Disputes Client",
+};
+
+// One-line intent per persona, pulled from lib/personas/*.ts audience/tone descriptions.
+const PERSONA_DESCRIPTIONS: Record<Persona, string> = {
+  general_public: "Everyday plain language and analogies, for someone reading a notice or contract addressed to them.",
+  business_executive: "Commercial risk, deadlines, and exposure at a glance, for a non-legal decision-maker.",
+  disputes_client: "Where things stand and what happens next, for a client in an active dispute or litigation.",
 };
 
 const PERSONA_OPTIONS = Object.keys(PERSONA_LABELS) as Persona[];
@@ -24,6 +33,17 @@ const LANGUAGE_OPTIONS = Object.keys(LANGUAGE_LABELS) as Language[];
 
 const ACCEPTED_FILE_EXTENSIONS = [".docx", ".pdf", ".txt"];
 
+// Matches the /api/parse limit (app/api/parse/route.ts MAX_FILE_SIZE_BYTES) - shown here so
+// the user knows the ceiling before they upload, not just after a rejection.
+const MAX_FILE_SIZE_LABEL = "PDF, DOCX, TXT — max 10 MB";
+
+const SOURCE_TEXT_STORAGE_KEY = "legalsimplifier:sourceText";
+
+function countWords(text: string): number {
+  const trimmed = text.trim();
+  return trimmed.length === 0 ? 0 : trimmed.split(/\s+/).length;
+}
+
 export default function Home() {
   const [sourceText, setSourceText] = useState("");
   const [selectedPersonas, setSelectedPersonas] = useState<Persona[]>(["general_public"]);
@@ -35,6 +55,18 @@ export default function Home() {
   const [uploading, setUploading] = useState(false);
   const [ocrUsed, setOcrUsed] = useState(false);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
+  const [fileName, setFileName] = useState<string | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
+
+  // Draft persistence: restore on mount, save on every change. No clear needed per spec.
+  useEffect(() => {
+    const saved = localStorage.getItem(SOURCE_TEXT_STORAGE_KEY);
+    if (saved) setSourceText(saved);
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem(SOURCE_TEXT_STORAGE_KEY, sourceText);
+  }, [sourceText]);
 
   function togglePersona(persona: Persona) {
     setSelectedPersonas((current) =>
@@ -56,6 +88,7 @@ export default function Home() {
       }
       setSourceText(data.text as string);
       setOcrUsed(Boolean(data.ocrUsed));
+      setFileName(file.name);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not read this file");
     } finally {
@@ -76,15 +109,25 @@ export default function Home() {
     if (file) void handleFileUpload(file);
   }
 
+  function fillSampleDocument() {
+    setSourceText(SAMPLE_DOCUMENT);
+    setFileName(null);
+    setOcrUsed(false);
+    setError(null);
+  }
+
   async function handleSimplify() {
     setLoading(true);
     setError(null);
     setResults(null);
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
     try {
       const response = await fetch("/api/transform", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text: sourceText, personas: selectedPersonas, language }),
+        signal: controller.signal,
       });
       const data = await response.json();
       if (!response.ok) {
@@ -94,17 +137,36 @@ export default function Home() {
       setResults(personaResults);
       setActiveTab(personaResults[0]?.persona ?? null);
     } catch (err) {
+      // ponytail: AbortError means the user hit Cancel - a silent no-op, not a reportable error.
+      if (err instanceof DOMException && err.name === "AbortError") return;
       setError(err instanceof Error ? err.message : "Something went wrong");
     } finally {
       setLoading(false);
+      abortControllerRef.current = null;
     }
   }
 
+  function handleCancelSimplify() {
+    abortControllerRef.current?.abort();
+  }
+
   const activeResult = results?.find((result) => result.persona === activeTab) ?? null;
+  const statusMessage = uploading ? "Extracting text…" : loading ? "Simplifying…" : null;
+  const disabledReason =
+    sourceText.trim().length === 0
+      ? "Paste or upload a document first"
+      : selectedPersonas.length === 0
+        ? "Select at least one audience"
+        : null;
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 p-8">
-      <h1 className="text-xl font-semibold">Legal Language Simplifier</h1>
+      <div className="flex flex-col gap-1">
+        <h1 className="text-2xl font-semibold sm:text-3xl">Legal Language Simplifier</h1>
+        <p className="text-sm text-muted-foreground">
+          Paste or upload a legal document and get a plain-language explanation for the audience you choose.
+        </p>
+      </div>
 
       <div className="flex flex-col gap-3">
         <div
@@ -114,29 +176,72 @@ export default function Home() {
           }}
           onDragLeave={() => setIsDraggingFile(false)}
           onDrop={handleDrop}
-          className={`flex flex-col gap-2 rounded-lg border border-dashed p-3 transition-colors ${
-            isDraggingFile ? "border-foreground bg-muted/40" : "border-border"
+          className={`flex flex-col gap-3 rounded-lg border-2 border-dashed p-4 transition-colors ${
+            isDraggingFile
+              ? "border-foreground bg-muted/50 dark:bg-muted/30"
+              : "border-border bg-muted/10"
           }`}
         >
+          <div className="flex flex-col items-center gap-1.5 py-2 text-center">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              className="size-8 text-muted-foreground"
+              aria-hidden="true"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M12 16V4m0 0 4 4m-4-4-4 4M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"
+              />
+            </svg>
+            <p className="text-sm">
+              Drag a file here or{" "}
+              <label
+                htmlFor="file-upload"
+                className="cursor-pointer rounded-sm font-medium text-foreground underline underline-offset-2 focus-within:ring-3 focus-within:ring-ring/50"
+              >
+                browse
+              </label>
+              <input
+                id="file-upload"
+                type="file"
+                accept={ACCEPTED_FILE_EXTENSIONS.join(",")}
+                onChange={handleFileInputChange}
+                className="sr-only"
+              />
+            </p>
+            <p className="text-xs text-muted-foreground">{MAX_FILE_SIZE_LABEL}</p>
+            {fileName && (
+              <p className="text-xs text-muted-foreground">
+                {fileName} — {countWords(sourceText)} words
+              </p>
+            )}
+          </div>
+
           <textarea
             className="min-h-40 w-full rounded-lg border border-border bg-background p-3 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-            placeholder="Paste the source text you want simplified, or drag a .docx/.pdf/.txt file here..."
+            placeholder="Paste the source text you want simplified..."
             value={sourceText}
             onChange={(event) => {
               setSourceText(event.target.value);
               setOcrUsed(false);
             }}
           />
-          <div className="flex items-center gap-3">
-            <label className="text-sm text-muted-foreground">
-              <input
-                type="file"
-                accept={ACCEPTED_FILE_EXTENSIONS.join(",")}
-                onChange={handleFileInputChange}
-                className="text-sm"
-              />
-            </label>
-            {uploading && <span className="text-sm text-muted-foreground">Reading file…</span>}
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs text-muted-foreground">
+              {countWords(sourceText)} words · {sourceText.length} characters
+            </span>
+            <button
+              type="button"
+              onClick={fillSampleDocument}
+              className="rounded-sm text-xs font-medium text-foreground underline underline-offset-2 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              Try a sample document
+            </button>
           </div>
         </div>
 
@@ -146,22 +251,32 @@ export default function Home() {
           </p>
         )}
 
-        <div className="flex flex-wrap gap-4">
-          {PERSONA_OPTIONS.map((persona) => (
-            <label key={persona} className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={selectedPersonas.includes(persona)}
-                onChange={() => togglePersona(persona)}
-              />
-              {PERSONA_LABELS[persona]}
-            </label>
-          ))}
-        </div>
+        <fieldset className="flex flex-col gap-2">
+          <legend className="text-sm font-medium">Who is this explanation for?</legend>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            {PERSONA_OPTIONS.map((persona) => (
+              <label
+                key={persona}
+                className="flex flex-1 cursor-pointer flex-col gap-1 rounded-lg border border-border bg-background p-3 text-sm transition-colors has-[:checked]:border-foreground has-[:checked]:bg-muted/50 has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50"
+              >
+                <span className="flex items-center gap-2 font-medium">
+                  <input
+                    type="checkbox"
+                    checked={selectedPersonas.includes(persona)}
+                    onChange={() => togglePersona(persona)}
+                  />
+                  {PERSONA_LABELS[persona]}
+                </span>
+                <span className="text-xs text-muted-foreground">{PERSONA_DESCRIPTIONS[persona]}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
 
-        <label className="flex items-center gap-2 text-sm">
+        <label htmlFor="language-select" className="flex items-center gap-2 text-sm">
           Language
           <select
+            id="language-select"
             className="rounded-md border border-border bg-background px-2 py-1 text-sm"
             value={language}
             onChange={(event) => setLanguage(event.target.value as Language)}
@@ -174,55 +289,80 @@ export default function Home() {
           </select>
         </label>
 
-        <div>
-          <Button
-            onClick={handleSimplify}
-            disabled={loading || uploading || sourceText.trim().length === 0 || selectedPersonas.length === 0}
-          >
-            {loading ? "Simplifying..." : "Simplify"}
-          </Button>
+        <div className="flex flex-col gap-1">
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              onClick={handleSimplify}
+              disabled={loading || uploading || sourceText.trim().length === 0 || selectedPersonas.length === 0}
+            >
+              {loading ? "Simplifying..." : "Simplify"}
+            </Button>
+            <p className="max-w-md text-xs text-muted-foreground">
+              Your document is processed for this request and saved to your review history — it is not used to
+              train AI models. Output is a plain-language explanation, not legal advice.
+            </p>
+          </div>
+          {disabledReason && !loading && !uploading && (
+            <p className="text-xs text-muted-foreground">{disabledReason}</p>
+          )}
         </div>
       </div>
 
-      {loading && <p className="text-sm text-muted-foreground">Generating simplified version…</p>}
-
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      <div aria-live="polite" className="flex flex-col gap-2">
+        {statusMessage && (
+          <div className="flex items-center gap-3 text-sm text-muted-foreground">
+            <span>{statusMessage}</span>
+            {loading && (
+              <Button variant="outline" size="sm" onClick={handleCancelSimplify}>
+                Cancel
+              </Button>
+            )}
+          </div>
+        )}
+        {error && <p className="text-sm text-destructive">{error}</p>}
+      </div>
 
       {results && (
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-          <div className="flex flex-col gap-2">
-            <h2 className="text-sm font-medium text-muted-foreground">Original</h2>
-            <div className="whitespace-pre-wrap rounded-lg border border-border bg-muted/30 p-4 text-sm">
-              {sourceText}
-            </div>
-          </div>
+        <div className="flex flex-col gap-4">
+          <Link href="/review" className="text-sm text-primary underline-offset-4 hover:underline">
+            Saved to your review history →
+          </Link>
 
-          <div className="flex flex-col gap-4">
-            <div className="flex gap-2 border-b border-border">
-              {results.map((result) => (
-                <button
-                  key={result.persona}
-                  type="button"
-                  onClick={() => setActiveTab(result.persona)}
-                  className={`px-3 py-2 text-sm font-medium ${
-                    activeTab === result.persona
-                      ? "border-b-2 border-foreground text-foreground"
-                      : "text-muted-foreground"
-                  }`}
-                >
-                  {PERSONA_LABELS[result.persona]}
-                  {!result.success && " ⚠"}
-                </button>
-              ))}
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+            <div className="flex flex-col gap-2">
+              <h2 className="text-sm font-medium text-muted-foreground">Original</h2>
+              <div className="whitespace-pre-wrap rounded-lg border border-border bg-muted/30 p-4 text-sm">
+                {sourceText}
+              </div>
             </div>
 
-            {activeResult && activeResult.success && activeResult.data && (
-              <PersonaOutputPanel data={activeResult.data} />
-            )}
+            <div className="flex flex-col gap-4">
+              <div className="flex gap-2 border-b border-border">
+                {results.map((result) => (
+                  <button
+                    key={result.persona}
+                    type="button"
+                    onClick={() => setActiveTab(result.persona)}
+                    className={`px-3 py-2 text-sm font-medium ${
+                      activeTab === result.persona
+                        ? "border-b-2 border-foreground text-foreground"
+                        : "text-muted-foreground"
+                    }`}
+                  >
+                    {PERSONA_LABELS[result.persona]}
+                    {!result.success && " ⚠"}
+                  </button>
+                ))}
+              </div>
 
-            {activeResult && !activeResult.success && (
-              <p className="text-sm text-destructive">{activeResult.error}</p>
-            )}
+              {activeResult && activeResult.success && activeResult.data && (
+                <PersonaOutputPanel data={activeResult.data} />
+              )}
+
+              {activeResult && !activeResult.success && (
+                <p className="text-sm text-destructive">{activeResult.error}</p>
+              )}
+            </div>
           </div>
         </div>
       )}
