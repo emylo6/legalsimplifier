@@ -11,3 +11,68 @@ generator client {
 datasource db {
   provider = "sqlite"
 }
+
+// BR-9 audit trail: who generated what, when, from what source, what was
+// changed before sending. Document -> Generation -> Review, one review row
+// per generation (extended later by the approval workflow in Task 3.4).
+
+// Task 3.6: credentials-only auth (NextAuth Credentials provider, JWT sessions).
+// No OAuth/Account/Session tables - those exist for third-party sign-in flows
+// this app doesn't use.
+model User {
+  id           String     @id @default(cuid())
+  email        String     @unique
+  passwordHash String
+  name         String?
+  createdAt    DateTime   @default(now())
+  documents    Document[]
+  reviews      Review[]
+}
+
+model Document {
+  id           String       @id @default(cuid())
+  sourceText   String
+  fileName     String?
+  jurisdiction String
+  uploaderId   String
+  uploader     User         @relation(fields: [uploaderId], references: [id])
+  createdAt    DateTime     @default(now())
+  generations  Generation[]
+}
+
+model Generation {
+  id         String    @id @default(cuid())
+  documentId String
+  document   Document  @relation(fields: [documentId], references: [id])
+  persona    String
+  language   String
+  // Model/version string used for this generation, e.g. "deepseek-chat".
+  model      String
+  // Structured output (business-specification.md §9), serialized as JSON.
+  output          String
+  // Duplicated out of `output` so reviewers/UI can query flags without parsing the full JSON blob.
+  confidenceFlags String
+  createdAt       DateTime @default(now())
+  review          Review?
+  // BR-23 feedback loop (Task 4.3): 1-5 quality rating + optional comment on an
+  // approved generation, so glossary/prompt gaps surface over time. Nullable -
+  // most generations are never rated.
+  rating          Int?
+  ratingComment   String?
+}
+
+model Review {
+  id           String    @id @default(cuid())
+  generationId String    @unique
+  generation   Generation @relation(fields: [generationId], references: [id])
+  reviewerId   String?
+  reviewer     User?     @relation(fields: [reviewerId], references: [id])
+  // pending | approved | rejected | changes_requested - SQLite has no native enum type,
+  // so this is validated in application code (see ReviewStatus in lib/review/status.ts).
+  // "approved" is a terminal state (Task 3.4): once set, the review route refuses further changes.
+  status       String    @default("pending")
+  // Reviewer's corrected text, kept separate from Generation.output so the original
+  // AI draft is never overwritten - the audit trail needs both (BR-9).
+  editedText   String?
+  reviewedAt   DateTime?
+}
