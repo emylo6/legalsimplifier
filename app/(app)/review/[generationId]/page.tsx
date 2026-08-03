@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { PersonaOutputPanel } from "@/components/PersonaOutput";
 import { ReviewActions } from "@/components/ReviewActions";
@@ -11,6 +12,15 @@ const STATUS_LABELS: Record<ReviewStatus, string> = {
   approved: "Approved",
   rejected: "Rejected",
   changes_requested: "Changes requested",
+};
+
+// ponytail: duplicated in app/(app)/review/page.tsx rather than shared - two literals is a
+// smaller diff than a new module, extract if a third screen needs the same pill.
+const STATUS_PILL_CLASSES: Record<ReviewStatus, string> = {
+  pending: "border-border bg-muted text-muted-foreground",
+  approved: "border-transparent bg-accent text-accent-foreground",
+  rejected: "border-destructive/30 bg-destructive/10 text-destructive",
+  changes_requested: "border-amber-400/40 bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-200",
 };
 
 export default async function ReviewDetailPage({
@@ -40,51 +50,101 @@ export default async function ReviewDetailPage({
     : output;
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 p-8">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold">
-          {generation.document.fileName ?? "(pasted text)"} &middot; {generation.persona}
-        </h1>
-        <span className="rounded-full border border-border px-3 py-1 text-xs font-medium">
-          {STATUS_LABELS[status]}
-        </span>
-      </div>
+    <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 p-8">
+      <header className="flex flex-col gap-3">
+        <Link href="/review" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
+          ← Review queue
+        </Link>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-col gap-1">
+            <h1 className="text-2xl font-semibold tracking-tight">
+              {generation.document.fileName ?? "(pasted text)"}
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              {generation.persona} &middot; {generation.language} &middot;{" "}
+              {generation.createdAt.toLocaleString()}
+            </p>
+          </div>
+          <span
+            className={`shrink-0 rounded-full border px-3 py-1 text-xs font-medium ${STATUS_PILL_CLASSES[status]}`}
+          >
+            {STATUS_LABELS[status]}
+          </span>
+        </div>
+      </header>
+
+      {output.confidence_flags.length > 0 && (
+        <section className="rounded-xl border border-border border-l-4 border-l-primary bg-accent p-5 text-accent-foreground">
+          <h2 className="text-sm font-semibold">Confidence flags</h2>
+          <p className="mt-1 text-xs opacity-80">
+            Points the model was unsure about. Check each one against the source before approving.
+          </p>
+          <ul className="mt-3 flex list-disc flex-col gap-1 pl-5 text-sm">
+            {output.confidence_flags.map((flag, index) => (
+              <li key={index}>{flag}</li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-        <div className="flex flex-col gap-2">
-          <h2 className="text-sm font-medium text-muted-foreground">Source</h2>
-          <div className="whitespace-pre-wrap rounded-lg border border-border bg-muted/30 p-4 text-sm">
+        <section className="flex flex-col gap-3">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Source</h2>
+          <div className="max-h-[70vh] overflow-y-auto whitespace-pre-wrap rounded-xl border border-border bg-muted/30 p-5 text-sm leading-relaxed">
             {generation.document.sourceText}
           </div>
-        </div>
+        </section>
 
         <div className="flex flex-col gap-6">
-          <PersonaOutputPanel data={displayData} />
-          <ReviewActions generationId={generation.id} status={status} initialText={displayData.simplified_text} />
+          <section className="flex flex-col gap-3">
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+              Simplified output
+            </h2>
+            <div className="rounded-xl border border-border bg-card p-5">
+              <PersonaOutputPanel data={displayData} hideUnmatchedFlags />
+            </div>
+          </section>
+
+          <section className="rounded-xl border border-border bg-card p-5">
+            <ReviewActions generationId={generation.id} status={status} initialText={displayData.simplified_text} />
+          </section>
 
           {status === "approved" && (
-            <div className="flex flex-col gap-2">
-              <h2 className="text-sm font-medium text-muted-foreground">Export</h2>
-              <div className="flex flex-wrap gap-3 text-sm">
-                <a className="underline" href={`/api/export/${generation.id}/docx`}>
+            <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-5">
+              <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Export</h2>
+              <div className="flex flex-wrap gap-2 text-sm">
+                <a
+                  className="rounded-lg border border-border px-3 py-1.5 font-medium transition-colors hover:bg-muted"
+                  href={`/api/export/${generation.id}/docx`}
+                >
                   Word (.docx)
                 </a>
-                <a className="underline" href={`/api/export/${generation.id}/pdf`} target="_blank" rel="noreferrer">
+                <a
+                  className="rounded-lg border border-border px-3 py-1.5 font-medium transition-colors hover:bg-muted"
+                  href={`/api/export/${generation.id}/pdf`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
                   Print / Save as PDF
                 </a>
-                <a className="underline" href={`/api/export/${generation.id}/text`}>
+                <a
+                  className="rounded-lg border border-border px-3 py-1.5 font-medium transition-colors hover:bg-muted"
+                  href={`/api/export/${generation.id}/text`}
+                >
                   Copy for email
                 </a>
               </div>
-            </div>
+            </section>
           )}
 
           {status === "approved" && (
-            <RatingForm
-              generationId={generation.id}
-              initialRating={generation.rating}
-              initialComment={generation.ratingComment}
-            />
+            <section className="rounded-xl border border-border bg-card p-5">
+              <RatingForm
+                generationId={generation.id}
+                initialRating={generation.rating}
+                initialComment={generation.ratingComment}
+              />
+            </section>
           )}
         </div>
       </div>
