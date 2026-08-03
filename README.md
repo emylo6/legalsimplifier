@@ -1,49 +1,73 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Legal Language Simplifier
 
-## Auth (local dev)
+Paste or upload a legal document and get a plain-language explanation tailored to your
+audience — General Public, Business Executive, or Disputes Client — in English,
+Traditional Chinese, or both. Every generation is saved with confidence flags and goes
+through a human review queue before it can be exported. Proof of concept; output is not
+legal advice.
 
-Every page and API route requires sign-in (Task 3.6) so uploads and reviews are tied to
-a real user for the BR-9 audit trail. To get a working local login:
+## Run the demo (no API key needed)
 
-1. Copy `.env.example` to `.env` and set `AUTH_SECRET` (generate one with `npx auth secret`).
-2. Run the migrations: `npx prisma migrate dev`.
-3. Seed the dev user: `npx tsx scripts/seedUser.mts` — creates/updates a user from
-   `SEED_USER_EMAIL` / `SEED_USER_PASSWORD` in `.env` (defaults: `dev@example.com` /
-   `changeme123` if unset). Change these before using the app outside a single
-   developer's machine.
-4. Sign in at `/login` with those credentials.
-
-## Getting Started
-
-First, run the development server:
+The app ships with a demo mode (`MOCK_LLM=1`, already set in `.env`): both LLM passes
+return a realistic canned Gemini-style output for the built-in sample document, with a
+short simulated delay. No network, no key, no cost.
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000) and sign in:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- **Email:** `dev@example.com`
+- **Password:** `changeme123`
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+The first page load compiles for ~15 seconds; everything after is fast.
 
-## Learn More
+### Suggested walkthrough
 
-To learn more about Next.js, take a look at the following resources:
+1. Click **Try a sample document** (a Hong Kong tenancy agreement loads).
+2. Tick all three reader personas, keep language **English**, click **Simplify**.
+3. Switch between the persona tabs — same document, three different explanations.
+4. Hover the underlined glossary terms in the text for plain-language tooltips.
+5. Re-run with language **Bilingual** to show English and 繁體中文 side by side.
+6. Open **Review queue** → the generation → point out the **Confidence flags** callout
+   (what the model was unsure about, for a human reviewer to check).
+7. Approve it to unlock the Word / PDF / email export buttons.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Fresh machine setup
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Only needed if this repo was just cloned:
 
-## Deploy on Vercel
+```bash
+npm install
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Then copy `.env.example` to `.env`, set `AUTH_SECRET` (`npx auth secret`) and
+`MOCK_LLM=1`, and run:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+npx prisma migrate dev
+```
+
+```bash
+npx tsx scripts/seedUser.mts
+```
+
+`seedUser.mts` creates the sign-in user from `SEED_USER_EMAIL` / `SEED_USER_PASSWORD`
+in `.env`. Change these before using the app outside a single developer's machine.
+
+## Switching to real AI providers
+
+Remove `MOCK_LLM=1` from `.env` and configure a provider. Gemini is the default:
+set `GEMINI_API_KEY` and `GEMINI_MODEL`. DeepSeek and Claude are also supported via
+`DRAFT_PROVIDER` / `SELF_CHECK_PROVIDER` — see `.env.example` for the full reference,
+including the "draft cheap, check strong" two-model setup.
+
+## Project notes
+
+- Next.js (App Router) + Tailwind, Prisma/SQLite, NextAuth credentials login.
+- Personas and prompt rules: `lib/personas/` (verbatim from `business-specification.md`).
+- LLM pipeline: `lib/llm/` — draft pass, self-check pass, provider switch, demo mock.
+- Sanity checks: `npx tsx scripts/checkMockLlm.mts`, `checkProviderSwitch.mts`,
+  `checkBilingual.mts`.
+- Docker setup available (`Dockerfile`, SQLite on a `/data` volume).

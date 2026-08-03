@@ -19,6 +19,8 @@ export function resolveProvider(envValue: string | undefined): LlmProvider {
 // The audit trail (BR-9) must record the model that actually drafted the output, so this
 // resolves the same env var the active provider's client reads - not a hardcoded default one.
 export function resolveModelName(provider: LlmProvider): string {
+  // Keep the audit trail honest when the demo mock (MOCK_LLM=1) drafted the output.
+  if (process.env.MOCK_LLM === "1") return "mock-demo";
   const modelName =
     provider === "claude"
       ? process.env.ANTHROPIC_MODEL

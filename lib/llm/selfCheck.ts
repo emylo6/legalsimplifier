@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { callLlmJson, resolveProvider } from "./provider";
+import { isMockLlmEnabled, mockSelfCheckFlags } from "./mock";
 import type { StructuredOutput } from "./schema";
 
 const SelfCheckResultSchema = z.object({
@@ -23,6 +24,8 @@ Do not rewrite or improve the simplification, and do not repeat problems already
 Respond with JSON only, matching exactly this shape: {"confidence_flags": string[]}`;
 
 export async function selfCheckOutput(sourceText: string, output: StructuredOutput): Promise<string[]> {
+  // MOCK_LLM=1: canned demo result, no API key or network needed (lib/llm/mock.ts).
+  if (isMockLlmEnabled()) return mockSelfCheckFlags();
   const userContent = JSON.stringify({ source_text: sourceText, structured_output: output });
   const provider = resolveProvider(process.env.SELF_CHECK_PROVIDER);
   const result = await callLlmJson(provider, SELF_CHECK_SYSTEM_PROMPT, userContent, SelfCheckResultSchema);
