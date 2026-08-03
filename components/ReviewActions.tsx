@@ -45,18 +45,20 @@ export function ReviewActions({ generationId, status, initialText }: ReviewActio
 
   if (locked) {
     return (
-      <p className="rounded-lg border border-emerald-400 bg-emerald-50 p-3 text-sm text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-200">
+      <p className="rounded-lg border border-emerald-500/30 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900 dark:border-emerald-700/50 dark:bg-emerald-950 dark:text-emerald-200">
         Approved and locked — no further changes accepted.
       </p>
     );
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      <div>
-        <h2 className="text-sm font-medium text-muted-foreground">Correct before approving (optional)</h2>
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-2">
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+          Correct before approving (optional)
+        </h2>
         <textarea
-          className="min-h-40 w-full rounded-lg border border-border bg-background p-3 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="min-h-40 w-full rounded-lg border border-border bg-background p-3 text-sm leading-relaxed outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
           value={text}
           onChange={(event) => setText(event.target.value)}
         />
@@ -64,7 +66,7 @@ export function ReviewActions({ generationId, status, initialText }: ReviewActio
 
       {error && <p className="text-sm text-destructive">{error}</p>}
 
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button onClick={() => submit("approve")} disabled={pendingAction !== null}>
           {pendingAction === "approve" ? "Approving…" : "Approve"}
         </Button>

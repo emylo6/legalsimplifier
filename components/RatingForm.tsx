@@ -47,15 +47,15 @@ export function RatingForm({ generationId, initialRating, initialComment }: Rati
 
   return (
     <div className="flex flex-col gap-3">
-      <h2 className="text-sm font-medium text-muted-foreground">Rate this output</h2>
-      <div className="flex gap-1">
+      <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Rate this output</h2>
+      <div className="flex gap-2">
         {RATING_VALUES.map((value) => (
           <button
             key={value}
             type="button"
             onClick={() => setRating(value)}
             aria-pressed={rating === value}
-            className={`h-8 w-8 rounded-lg border text-sm font-medium ${
+            className={`h-9 w-9 rounded-lg border text-sm font-medium transition-colors ${
               rating === value
                 ? "border-primary bg-primary text-primary-foreground"
                 : "border-border bg-background hover:bg-muted"

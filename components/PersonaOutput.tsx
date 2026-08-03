@@ -16,10 +16,44 @@ function findGlossaryTermElement(target: EventTarget | null): HTMLElement | null
   return target instanceof Element ? target.closest<HTMLElement>("[data-term]") : null;
 }
 
+const SECTION_SUMMARY_CLASS =
+  "cursor-pointer rounded-lg bg-muted px-3 py-2 text-sm font-medium text-foreground marker:text-muted-foreground";
+
+// low reads as informational, medium as a caution, high as a hard warning.
+const RISK_RATING_CLASS: Record<"low" | "medium" | "high", string> = {
+  low: "bg-muted text-muted-foreground",
+  medium: "bg-amber-100 text-amber-900 dark:bg-amber-900 dark:text-amber-100",
+  high: "bg-destructive/15 text-destructive",
+};
+
+function WarningIcon({ className }: { className: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      className={className}
+      aria-label="warning"
+      role="img"
+    >
+      <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5 2.5 20h19L12 4.5Zm0 5.5v5m0 3h.01" />
+    </svg>
+  );
+}
+
 // Shared between the persona-comparison view (app/(app)/page.tsx) and the review
 // screen (app/(app)/review/[generationId]/page.tsx) - both render the same
 // structured output with inline confidence flags and glossary tooltips.
-export function PersonaOutput({ data }: { data: StructuredOutput }) {
+// hideUnmatchedFlags: the review screen lists every confidence flag in its own callout
+// above this component, so the in-panel list would duplicate them there.
+export function PersonaOutput({
+  data,
+  hideUnmatchedFlags = false,
+}: {
+  data: StructuredOutput;
+  hideUnmatchedFlags?: boolean;
+}) {
   const [tooltip, setTooltip] = useState<{ anchor: HTMLElement; term: string; explanation: string } | null>(null);
   // BR-9/§13: confidence flags must be visible next to the text they concern, not buried.
   // Flags citing a clause/paragraph reference get an inline badge there; anything that can't
@@ -63,21 +97,22 @@ export function PersonaOutput({ data }: { data: StructuredOutput }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div>
-        <h2 className="text-sm font-medium text-muted-foreground">In short</h2>
-        <p className="text-base font-medium">{data.in_short}</p>
+      <div className="flex flex-col gap-1 rounded-lg border-l-4 border-primary bg-accent p-4">
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-accent-foreground/70">In short</h2>
+        <p className="text-base font-medium text-accent-foreground">{data.in_short}</p>
       </div>
 
-      {unmatchedFlags.length > 0 && (
+      {!hideUnmatchedFlags && unmatchedFlags.length > 0 && (
         <div className="flex flex-col gap-2 rounded-lg border border-amber-400 bg-amber-50 p-3 dark:border-amber-700 dark:bg-amber-950">
           <h2 className="text-sm font-medium text-amber-900 dark:text-amber-200">Flagged for review</h2>
           <div className="flex flex-wrap gap-2">
             {unmatchedFlags.map((flag, index) => (
               <span
                 key={index}
-                className="inline-flex items-center rounded-full bg-amber-100 px-2 py-1 text-xs font-medium text-amber-900 dark:bg-amber-900 dark:text-amber-100"
+                className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2 py-1 text-xs font-medium text-amber-900 dark:bg-amber-900 dark:text-amber-100"
               >
-                ⚠ {flag}
+                <WarningIcon className="size-3.5" />
+                {flag}
               </span>
             ))}
           </div>
@@ -105,9 +140,7 @@ export function PersonaOutput({ data }: { data: StructuredOutput }) {
 
       {data.glossary.length > 0 && (
         <details className="flex flex-col gap-2">
-          <summary className="cursor-pointer text-sm font-medium text-muted-foreground marker:text-muted-foreground">
-            Key terms explained
-          </summary>
+          <summary className={SECTION_SUMMARY_CLASS}>Key terms explained</summary>
           <dl className="flex flex-col gap-2 text-sm">
             {data.glossary.map((entry) => (
               <div key={entry.term}>
@@ -121,9 +154,7 @@ export function PersonaOutput({ data }: { data: StructuredOutput }) {
 
       {data.key_risks.length > 0 && (
         <details className="flex flex-col gap-2">
-          <summary className="cursor-pointer text-sm font-medium text-muted-foreground marker:text-muted-foreground">
-            Risk table
-          </summary>
+          <summary className={SECTION_SUMMARY_CLASS}>Risk table</summary>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
@@ -137,7 +168,13 @@ export function PersonaOutput({ data }: { data: StructuredOutput }) {
                 {data.key_risks.map((risk, index) => (
                   <tr key={index} className="border-b border-border/50">
                     <td className="py-1 pr-2">{risk.issue}</td>
-                    <td className="py-1 pr-2 capitalize">{risk.rating}</td>
+                    <td className="py-1 pr-2">
+                      <span
+                        className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium capitalize ${RISK_RATING_CLASS[risk.rating]}`}
+                      >
+                        {risk.rating}
+                      </span>
+                    </td>
                     <td className="py-1">{risk.exposure_hkd}</td>
                   </tr>
                 ))}
@@ -149,9 +186,7 @@ export function PersonaOutput({ data }: { data: StructuredOutput }) {
 
       {data.procedure_timeline.length > 0 && (
         <details className="flex flex-col gap-2">
-          <summary className="cursor-pointer text-sm font-medium text-muted-foreground marker:text-muted-foreground">
-            Procedural timeline
-          </summary>
+          <summary className={SECTION_SUMMARY_CLASS}>Procedural timeline</summary>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
@@ -183,19 +218,25 @@ export function PersonaOutput({ data }: { data: StructuredOutput }) {
 // Task 4.1: bilingual generations carry English (top-level fields) and Traditional Chinese
 // (zh_hant) from the same model call - shown side by side rather than as separate tabs, so a
 // reviewer can compare them directly. Falls back to the plain single-column view otherwise.
-export function PersonaOutputPanel({ data }: { data: StructuredOutput }) {
+export function PersonaOutputPanel({
+  data,
+  hideUnmatchedFlags = false,
+}: {
+  data: StructuredOutput;
+  hideUnmatchedFlags?: boolean;
+}) {
   const zhHantView = selectZhHantView(data);
-  if (!zhHantView) return <PersonaOutput data={data} />;
+  if (!zhHantView) return <PersonaOutput data={data} hideUnmatchedFlags={hideUnmatchedFlags} />;
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       <div className="flex flex-col gap-2">
         <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">English</h3>
-        <PersonaOutput data={data} />
+        <PersonaOutput data={data} hideUnmatchedFlags={hideUnmatchedFlags} />
       </div>
       <div className="flex flex-col gap-2">
         <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">繁體中文</h3>
-        <PersonaOutput data={zhHantView} />
+        <PersonaOutput data={zhHantView} hideUnmatchedFlags={hideUnmatchedFlags} />
       </div>
     </div>
   );
